@@ -277,7 +277,7 @@ launched when clicking on the notification."
 ;;;; Utility expressions
 
 (defun org-yaap--check-heading (heading)
-  "Determine if any alerts should be sent for heading."
+  "Determine if any alerts should be sent for HEADING."
   (let ((todo-type (org-element-property :todo-type heading))
         (tags (org-element-property :tags heading)))
     (not (or (and org-yaap-todo-only (or (not (eq 'todo todo-type))
@@ -291,7 +291,7 @@ launched when clicking on the notification."
   (let ((scheduled (org-element-property :scheduled heading))
         (deadline (org-element-property :deadline heading))
         due-dates)
-    (when (and (org-yaap--check-heading heading))
+    (when (org-yaap--check-heading heading)
       (if (and org-yaap-include-scheduled scheduled) (push scheduled due-dates))
       (if (and org-yaap-include-deadline deadline) (push deadline due-dates))
       (dolist (due due-dates)

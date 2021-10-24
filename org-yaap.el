@@ -276,35 +276,39 @@ launched when clicking on the notification."
 
 ;;;; Utility expressions
 
+(defun org-yaap--check-heading (heading)
+  "Determine if any alerts should be sent for heading."
+  (let ((todo-type (org-element-property :todo-type heading))
+        (tags (org-element-property :tags heading)))
+    (not (or (and org-yaap-todo-only (or (not (eq 'todo todo-type))
+                                         (not (seq-intersection org-yaap-include-tags tags))))
+             (and org-yaap-exclude-done (eq 'done todo-type))
+             (seq-intersection org-yaap-exclude-tags tags)
+             (and org-yaap-only-tags (not (seq-intersection org-yaap-only-tags tags)))))))
+
 (defun org-yaap--should-alert (heading timestamp)
   "Check if HEADING should be alerted at the minute from TIMESTAMP."
-  (let ((todo-type (org-element-property :todo-type heading))
-        (tags (org-element-property :tags heading))
-        (scheduled (org-element-property :scheduled heading))
-        (deadline (org-element-property :deadline heading)))
-    (if (or (and org-yaap-todo-only (or (not (eq 'todo todo-type))
-                                        (not (seq-intersection org-yaap-include-tags tags))))
-            (and org-yaap-exclude-done (eq 'done todo-type))
-            (seq-intersection org-yaap-exclude-tags tags)
-            (and org-yaap-only-tags (not (seq-intersection org-yaap-only-tags tags)))
-            (not (or scheduled deadline))
-            (and (not org-yaap-include-scheduled) (not deadline))
-            (and (not org-yaap-include-deadline) (not scheduled)))
-        nil
-      (let ((due (or scheduled deadline)))
+  (let ((scheduled (org-element-property :scheduled heading))
+        (deadline (org-element-property :deadline heading))
+        due-dates)
+    (when (and (org-yaap--check-heading heading))
+      (if (and org-yaap-include-scheduled scheduled) (push scheduled due-dates))
+      (if (and org-yaap-include-deadline deadline) (push deadline due-dates))
+      (dolist (due due-dates)
         (if (and (org-element-property :hour-start due)
                  (org-element-property :minute-start due))
             (let ((minutes-after (floor (/ (float-time (time-subtract nil (org-timestamp-to-time due))) 60))))
               (or (member minutes-after (org-yaap--get-alerts heading))
                   (and (> minutes-after 0)
+                       org-yaap-exclude-done
                        (if-let ((overdue-interval (org-yaap--overdue-interval heading)))
                            (= 0 (% minutes-after overdue-interval))))))
-          (let ((daily-alert (org-yaap--daily-alert heading)))
-            (and (= (org-element-property :year-start timestamp) (org-element-property :year-start due))
-                 (= (org-element-property :month-start timestamp) (org-element-property :month-start due))
-                 (= (org-element-property :day-start timestamp) (org-element-property :day-start due))
-                 (= (car daily-alert) (org-element-property :hour-start timestamp))
-                 (= (cadr daily-alert) (org-element-property :minute-start timestamp)))))))))
+          (if-let ((daily-alert (org-yaap--daily-alert heading)))
+              (and (>= (org-element-property :year-start timestamp) (org-element-property :year-start due))
+                   (>= (org-element-property :month-start timestamp) (org-element-property :month-start due))
+                   (>= (org-element-property :day-start timestamp) (org-element-property :day-start due))
+                   (= (car daily-alert) (org-element-property :hour-start timestamp))
+                   (= (cadr daily-alert) (org-element-property :minute-start timestamp)))))))))
 
 (defun org-yaap--alert (heading &optional marker)
   "Send alert for HEADING.
@@ -333,7 +337,6 @@ Add MARKER as notification action if provided."
      (if (and org-yaap-overdue-alerts (listp org-yaap-overdue-alerts))
          org-yaap-overdue-alerts))))
 
-
 (defun org-yaap--clock-in ()
   "Send persistent notification for clocking in."
   (let ((marker (car org-clock-history)))
@@ -341,14 +344,15 @@ Add MARKER as notification action if provided."
       (with-current-buffer (marker-buffer marker)
         (save-excursion
           (goto-char (marker-position marker))
-          (let ((heading (org-element-at-point))
-                (id (org-id-get-create)))
-            (org-yaap--with-libnotify-args `(:id ,id :marker ,marker)
-              (alert (org-element-property :title heading)
-                     :title "Clocked in"
-                     :persistent t
-                     :severity (org-yaap--severity heading)
-                     :id id))))))))
+          (let ((heading (org-element-at-point)))
+            (if (org-yaap--check-heading heading)
+                (let ((id (org-id-get-create)))
+                  (org-yaap--with-libnotify-args (list :id id :marker marker)
+                    (alert (org-element-property :title heading)
+                           :title "Clocked in"
+                           :persistent t
+                           :severity (org-yaap--severity heading)
+                           :id id))))))))))
 
 (defun org-yaap--clock-out ()
   "Send notification for clocking out."
@@ -357,13 +361,14 @@ Add MARKER as notification action if provided."
       (with-current-buffer (marker-buffer marker)
         (save-excursion
           (goto-char (marker-position marker))
-          (let ((heading (org-element-at-point))
-                (id (org-id-get-create)))
-            (org-yaap--with-libnotify-args `(:id ,id :marker ,marker)
-              (alert (org-element-property :title heading)
-                     :title "Clocked out"
-                     :severity (org-yaap--severity heading)
-                     :id id))))))))
+          (let ((heading (org-element-at-point)))
+            (if (org-yaap--check-heading heading)
+                (let ((id (org-id-get-create)))
+                  (org-yaap--with-libnotify-args (list :id id :marker marker)
+                    (alert (org-element-property :title heading)
+                           :title "Clocked out"
+                           :severity (org-yaap--severity heading)
+                           :id id))))))))))
 
 (defun org-yaap--severity (heading)
   "Get the severity of alerts for HEADING."

@@ -229,7 +229,7 @@ Uses minute from TIMESTAMP if non-nil."
    (lambda ()
      (let ((heading (org-element-at-point)))
        (if (org-yaap--should-alert heading timestamp)
-           (org-yaap--alert heading))))
+           (org-yaap--alert heading (point-marker)))))
    nil 'agenda))
 
 ;;;; Macros
@@ -308,8 +308,8 @@ launched when clicking on the notification."
 
 (defun org-yaap--alert (heading &optional marker)
   "Send alert for HEADING.
-Add MARKER as notification action or use (point-marker)."
-  (org-yaap--with-libnotify-args `(:marker ,(or marker (point-marker)))
+Add MARKER as notification action if provided."
+  (org-yaap--with-libnotify-args (list :marker marker)
     (alert (org-element-property :title heading)
            :title (org-yaap--alert-title heading)
            :severity (org-yaap--severity heading))))

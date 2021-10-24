@@ -263,9 +263,9 @@ launched when clicking on the notification."
                      (if (server-running-p)
                          (executable-find "emacsclient")
                        (expand-file-name invocation-name invocation-directory))
-                     " --esa com.termux.RUN_COMMAND_ARGUMENTS -c,"
+                     " --esa com.termux.RUN_COMMAND_ARGUMENTS "
                      (if (server-running-p)
-                         (concat "-s," (expand-file-name "server" server-socket-dir) ","))
+                         (concat "-c,-s," (expand-file-name "server" server-socket-dir) ","))
                      "+" (number-to-string (car coords)) ":" (number-to-string (cdr coords)) "," file
                      " com.termux/.app.RunCommandService")
              libnotify-args)

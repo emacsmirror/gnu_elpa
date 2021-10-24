@@ -294,21 +294,27 @@ launched when clicking on the notification."
     (when (org-yaap--check-heading heading)
       (if (and org-yaap-include-scheduled scheduled) (push scheduled due-dates))
       (if (and org-yaap-include-deadline deadline) (push deadline due-dates))
-      (dolist (due due-dates)
-        (if (and (org-element-property :hour-start due)
-                 (org-element-property :minute-start due))
-            (let ((minutes-after (floor (/ (float-time (time-subtract nil (org-timestamp-to-time due))) 60))))
-              (or (member minutes-after (org-yaap--get-alerts heading))
-                  (and (> minutes-after 0)
-                       org-yaap-exclude-done
-                       (if-let ((overdue-interval (org-yaap--overdue-interval heading)))
-                           (= 0 (% minutes-after overdue-interval))))))
+      (catch 'should-alert
+        (dolist (due due-dates)
+          (if (and (org-element-property :hour-start due)
+                   (org-element-property :minute-start due))
+              (let ((minutes-after (floor (/ (float-time
+                                              (time-subtract (org-timestamp-to-time timestamp)
+                                                             (org-timestamp-to-time due)))
+                                             60))))
+                (if (or (member minutes-after (org-yaap--get-alerts heading))
+                        (and (> minutes-after 0)
+                             org-yaap-exclude-done
+                             (if-let ((overdue-interval (org-yaap--overdue-interval heading)))
+                                 (= 0 (% minutes-after overdue-interval)))))
+                    (throw 'should-alert t)))
           (if-let ((daily-alert (org-yaap--daily-alert heading)))
               (and (>= (org-element-property :year-start timestamp) (org-element-property :year-start due))
                    (>= (org-element-property :month-start timestamp) (org-element-property :month-start due))
                    (>= (org-element-property :day-start timestamp) (org-element-property :day-start due))
                    (= (car daily-alert) (org-element-property :hour-start timestamp))
-                   (= (cadr daily-alert) (org-element-property :minute-start timestamp)))))))))
+                   (= (cadr daily-alert) (org-element-property :minute-start timestamp))
+                   (throw 'should-alert t)))))))))
 
 (defun org-yaap--alert (heading &optional marker)
   "Send alert for HEADING.

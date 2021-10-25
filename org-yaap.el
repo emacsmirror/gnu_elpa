@@ -265,7 +265,7 @@ launched when clicking on the notification."
                        (expand-file-name invocation-name invocation-directory))
                      " --esa com.termux.RUN_COMMAND_ARGUMENTS "
                      (if (server-running-p)
-                         (concat "-c,-n,-s," (expand-file-name "server" server-socket-dir) ","))
+                         (concat "-nw,-s," (expand-file-name "server" server-socket-dir) ","))
                      "+" (number-to-string (car coords)) ":" (number-to-string (cdr coords)) "," file
                      " com.termux/.app.RunCommandService")
              libnotify-args)

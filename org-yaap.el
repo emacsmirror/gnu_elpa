@@ -186,7 +186,6 @@ Respects `org-yaap-todo-only', `org-yaap-exclude-done',
 
 ;;;; Commands
 
-;;;###autoload
 (defun org-yaap-daemon-start (&optional timestamp)
   "Check all headings for alerts and set timer.
 
@@ -211,7 +210,6 @@ idle for `org-yaap-daemon-idle-time' seconds before checking."
              (setq org-yaap-daemon-timer nil)
              (org-yaap-daemon-start))))))
 
-;;;###autoload
 (defun org-yaap-daemon-cancel ()
   "Cancel the org-yaap daemon if it is running."
   (interactive)
@@ -219,7 +217,6 @@ idle for `org-yaap-daemon-idle-time' seconds before checking."
       (setq org-yaap-daemon-timer
             (cancel-timer org-yaap-daemon-timer))))
 
-;;;###autoload
 (defun org-yaap-check (&optional timestamp)
   "Send any alerts that should be sent for current minute.
 Uses minute from TIMESTAMP if non-nil."

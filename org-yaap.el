@@ -5,7 +5,7 @@
 ;; Author: Tyler Grinn <tylergrinn@gmail.com>
 ;; Version: 0.0.2
 ;; File: org-yaap.el
-;; Package-Requires: ((emacs "27.1") (alert "1.2"))
+;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: tools
 ;; URL: https://gitlab.com/tygrdev/org-yaap
 
@@ -31,7 +31,7 @@
 
 ;;;; Requirements
 
-(require 'alert)
+(require 'notifications)
 (require 'server)
 (require 'org-id)
 (require 'org-element)
@@ -67,12 +67,9 @@ override this value."
 This can also be set with the ALERT_SEVERITY property on a
 heading to override this value."
   :type '(choice (const :tag "default" nil)
-                 (const urgent)
-                 (const high)
-                 (const moderate)
+                 (const critical)
                  (const normal)
-                 (const low)
-                 (const trivial)))
+                 (const low)))
 
 (defcustom org-yaap-alert-before 0
   "Alert headings this many minutes before due time.
@@ -166,6 +163,9 @@ Respects `org-yaap-todo-only', `org-yaap-exclude-done',
 
 (defvar org-yaap-daemon-timer nil "Current timer for org-yaap.")
 
+(defconst org-yaap-persistent-alert-id 599095367
+  "The notification id for a persistent alert.")
+
 ;;;; org-yaap mode
 
 ;;;###autoload
@@ -226,50 +226,8 @@ Uses minute from TIMESTAMP if non-nil."
    (lambda ()
      (let ((heading (org-element-at-point)))
        (if (org-yaap--should-alert heading timestamp)
-           (org-yaap--alert heading (point-marker)))))
+           (org-yaap--alert heading :marker (point-marker)))))
    nil 'agenda))
-
-;;;; Macros
-
-(defmacro org-yaap--with-libnotify-args (args &rest body)
-  "Run BODY with `alert-libnotify-additional-args' populated from plist ARGS.
-
-':id' can be the unique id of a notification.  Multiple
-notifications with the same id will be replaced.
-
-':marker' can be a marker that, if backed by a file, will be
-launched when clicking on the notification."
-  (declare (indent 1) (debug t))
-  `(let ((libnotify-args '()))
-     (when-let ((id (plist-get ,args :id)))
-       (push (concat "string:x-canonical-private-synchronous:" id)
-             libnotify-args)
-       (push "--hint" libnotify-args))
-     (when-let* ((marker (plist-get ,args :marker))
-                 (buffer (marker-buffer marker))
-                 (file (buffer-file-name buffer))
-                 (termux (string-suffix-p "Android" (string-trim (shell-command-to-string "uname -a"))))
-                 (coords (save-window-excursion
-                           (with-current-buffer buffer
-                             (save-excursion
-                               (goto-char (marker-position marker))
-                               (cons (line-number-at-pos) (current-column)))))))
-       (push (concat "string:termux-action:am startservice "
-                     "-a com.termux.RUN_COMMAND "
-                     "-e com.termux.RUN_COMMAND_PATH "
-                     (if (server-running-p)
-                         (executable-find "emacsclient")
-                       (expand-file-name invocation-name invocation-directory))
-                     " --esa com.termux.RUN_COMMAND_ARGUMENTS "
-                     (if (server-running-p)
-                         (concat "-nw,-s," (expand-file-name "server" server-socket-dir) ","))
-                     "+" (number-to-string (car coords)) ":" (number-to-string (cdr coords)) "," file
-                     " com.termux/.app.RunCommandService")
-             libnotify-args)
-       (push "--hint" libnotify-args))
-     (let ((alert-libnotify-additional-args (append alert-libnotify-additional-args
-                                                    libnotify-args)))
-       ,@body)))
 
 ;;;; Utility expressions
 
@@ -313,13 +271,81 @@ launched when clicking on the notification."
                    (= (cadr daily-alert) (org-element-property :minute-start timestamp))
                    (throw 'should-alert t)))))))))
 
-(defun org-yaap--alert (heading &optional marker)
+(defun org-yaap--alert (heading &rest params)
   "Send alert for HEADING.
-Add MARKER as notification action if provided."
-  (org-yaap--with-libnotify-args (list :marker marker)
-    (alert (org-element-property :title heading)
-           :title (org-yaap--alert-title heading)
-           :severity (org-yaap--severity heading))))
+Various PARAMS can be set:
+
+ :marker     Open marker when clicking on notification.
+ :persistent Persist notification until dismissed or replaced.
+ :replace    Replace the persistent notification if it exists.
+ :title      Set the title explicitly."
+  (if (string-suffix-p "Android" (string-trim (shell-command-to-string "uname -a")))
+      (apply #'org-yaap--alert-termux heading params)
+    (apply #'org-yaap--alert-dbus heading params)))
+
+(defun org-yaap--alert-dbus (heading &rest params)
+  "Use the built in 'notifications' package to send an alert for HEADING.
+PARAMS are described in `org-yaap--alert'."
+  (let ((persistent (plist-get params :persistent)))
+    (notifications-notify
+     :title (or (plist-get params :title) (org-yaap--alert-title heading))
+     :body (org-element-property :title heading)
+     :urgency (org-yaap--severity heading)
+     :actions '("open" "Open")
+     :on-action (lambda (id _key)
+                  (message "On action running.")
+                  (notifications-close-notification id)
+                  (when-let* ((marker (plist-get params :marker))
+                              (buffer (marker-buffer marker)))
+                    (when (or (and (buffer-live-p buffer) (switch-to-buffer buffer))
+                              (and (buffer-file-name buffer) (find-file (buffer-file-name buffer))))
+                      (goto-char (marker-position marker))
+                      (org-reveal)))
+                  (if persistent
+                      (run-with-timer
+                       0 nil
+                       (lambda () (apply #'org-yaap--alert-dbus heading params)))))
+     :timeout (if persistent 0)
+     :replaces-id (if (or persistent (plist-get params :replace))
+                      org-yaap-persistent-alert-id))))
+
+(defun org-yaap--alert-termux (heading &rest params)
+  "Use the 'termux-notification' command to send an alert for HEADING.
+PARAMS are described in `org-yaap--alert'."
+  (let ((persistent (plist-get params :persistent)))
+    (apply #'call-process "termux-notification" nil nil nil
+           "--title" (or (plist-get params :title) (org-yaap--alert-title heading))
+           "--content" (org-element-property :title heading)
+           (append
+            (if persistent '("--ongoing"))
+            (if (or persistent (plist-get params :replace))
+                (list "--id" org-yaap-persistent-alert-id))
+            (if-let ((priority (org-yaap--severity heading)))
+                (cond
+                 ((string= priority "critical") '("--priority" "max"))
+                 ((string= priority "normal") '("--priority" "default"))
+                 ((string= priority "low") '("--priority" "low"))))
+            (if-let* ((marker (plist-get params :marker))
+                      (buffer (marker-buffer marker))
+                      (file (buffer-file-name buffer))
+                      (coords (save-window-excursion
+                                (with-current-buffer buffer
+                                  (save-excursion
+                                    (goto-char (marker-position marker))
+                                    (cons (line-number-at-pos) (current-column)))))))
+                (list "--action"
+                      (concat "am startservice"
+                              "-a com.termux.RUN_COMMAND "
+                              "-e com.termux.RUN_COMMAND_PATH "
+                              (if (server-running-p)
+                                  (executable-find "emacsclient")
+                                (expand-file-name invocation-name invocation-directory))
+                              " --esa com.termux.RUN_COMMAND_ARGUMENTS "
+                              (if (server-running-p)
+                                  (concat "-nw,-s," (expand-file-name "server" server-socket-dir) ","))
+                              "+" (number-to-string (car coords)) ":" (number-to-string (cdr coords)) "," file
+                              " com.termux/.app.RunCommandService")))
+            '("&")))))
 
 (defun org-yaap--get-alerts (heading)
   "Get all alerts relative to the due time for HEADING."
@@ -349,13 +375,10 @@ Add MARKER as notification action if provided."
           (goto-char (marker-position marker))
           (let ((heading (org-element-at-point)))
             (if (org-yaap--check-heading heading)
-                (let ((id (org-id-get-create)))
-                  (org-yaap--with-libnotify-args (list :id id :marker marker)
-                    (alert (org-element-property :title heading)
-                           :title "Clocked in"
-                           :persistent t
-                           :severity (org-yaap--severity heading)
-                           :id id))))))))))
+                (org-yaap--alert heading
+                                 :title "Clocked in"
+                                 :marker marker
+                                 :persistent t))))))))
 
 (defun org-yaap--clock-out ()
   "Send notification for clocking out."
@@ -366,12 +389,10 @@ Add MARKER as notification action if provided."
           (goto-char (marker-position marker))
           (let ((heading (org-element-at-point)))
             (if (org-yaap--check-heading heading)
-                (let ((id (org-id-get-create)))
-                  (org-yaap--with-libnotify-args (list :id id :marker marker)
-                    (alert (org-element-property :title heading)
-                           :title "Clocked out"
-                           :severity (org-yaap--severity heading)
-                           :id id))))))))))
+                (org-yaap--alert heading
+                                 :title "Clocked out"
+                                 :marker marker
+                                 :replace t))))))))
 
 (defun org-yaap--severity (heading)
   "Get the severity of alerts for HEADING."

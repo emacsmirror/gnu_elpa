@@ -2,8 +2,6 @@
 
 Yet another alert package for org.
 
-Uses [[https://github.com/jwiegley/alert][jwiegley's alert package]].
-
 The main difference for this package is that it runs synchronously in
 the same emacs process, so will pick up any unsaved buffers.
 
@@ -32,24 +30,12 @@ yet.
       (org-yaap-mode 1))
   #+end_src
 
-  Choose an alert style for the alert package. I recommend installing
-  =dunst= and =libnotify-bin= and using the libnotify style.
-  #+begin_src emacs-lisp
-    (setq alert-default-style 'libnotify)
+  If you are using termux, add =allow-external-apps= to
+  =~/.termux/termux.properties= to allow notification clicks to launch
+  emacs.
+  #+begin_src conf
+      allow-external-apps = true
   #+end_src
-
-** Termux setup
-   1. Add =allow-external-apps= to =~/.termux/termux.properties=
-      #+begin_src conf
-          allow-external-apps = true
-      #+end_src
-   3. Add [[https://gist.github.com/tylergrinn/d1409ad7e9bf19f995f76882f13fb1a8][this gist script]] to somewhere accessible to termux.
-   4. Run =chmod +x notify-send= to make it executable.
-   5. Set the =alert-libnotify-command= variable to the location to the script.
-      #+begin_src emacs-lisp
-        (setq alert-default-style 'libnotify
-              alert-libnotify-command "~/path/to/notify-send")
-      #+end_src
 
 * Usage
   By default, you will be notified for all scheduled headings
@@ -94,15 +80,14 @@ yet.
 *** =org-yaap-alert-severity= OR =ALERT_SEVERITY=
     Default is =nil=
 
-    The severity of each alert. Can be =urgent=, =high=, =moderate=,
-    =normal=, =low=, or =trivial=. Can be set globally with
-    =org-yaap-alert-severity= and can be overridden for each heading
-    like
+    The severity of each alert. Can be =critical=, =normal=, or
+    =low=. Can be set globally with =org-yaap-alert-severity= and can
+    be overridden for each heading like
     #+begin_src org
       ,* Critical alert
         SCHEDULED: <2021-10-23 Sat 08:00>
         :PROPERTIES:
-        :ALERT_SEVERITY: urgent
+        :ALERT_SEVERITY: critical
         :END:
     #+end_src
 *** =org-yaap-alert-before= OR =ALERT_BEFORE=

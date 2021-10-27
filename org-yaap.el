@@ -33,7 +33,7 @@
 
 (require 'notifications)
 (require 'server)
-(require 'org-id)
+(require 'subr-x)
 (require 'org-element)
 (require 'org-clock)
 
@@ -294,7 +294,6 @@ PARAMS are described in `org-yaap--alert'."
      :urgency (org-yaap--severity heading)
      :actions '("open" "Open")
      :on-action (lambda (id _key)
-                  (message "On action running.")
                   (notifications-close-notification id)
                   (when-let* ((marker (plist-get params :marker))
                               (buffer (marker-buffer marker)))
@@ -313,29 +312,29 @@ PARAMS are described in `org-yaap--alert'."
 (defun org-yaap--alert-termux (heading &rest params)
   "Use the 'termux-notification' command to send an alert for HEADING.
 PARAMS are described in `org-yaap--alert'."
-  (let ((persistent (plist-get params :persistent)))
-    (apply #'call-process "termux-notification" nil nil nil
-           "--title" (or (plist-get params :title) (org-yaap--alert-title heading))
+  (let ((persistent (plist-get params :persistent))
+        (title (or (plist-get params :title)
+                   (org-yaap--alert-title heading))))
+    (apply #'start-process "termux-notification" nil
+           "termux-notification"
+           "--group" "org-yaap"
+           "--title" title
            "--content" (org-element-property :title heading)
            (append
             (if persistent '("--ongoing"))
             (if (or persistent (plist-get params :replace))
-                (list "--id" org-yaap-persistent-alert-id))
+                (list "--id" (number-to-string org-yaap-persistent-alert-id)))
             (if-let ((priority (org-yaap--severity heading)))
                 (cond
                  ((string= priority "critical") '("--priority" "max"))
                  ((string= priority "normal") '("--priority" "default"))
-                 ((string= priority "low") '("--priority" "low"))))
+                 ((string= priority "low") '("--priority" "low"))
+                 (t '("--priority" "high"))))
             (if-let* ((marker (plist-get params :marker))
-                      (buffer (marker-buffer marker))
-                      (file (buffer-file-name buffer))
-                      (coords (save-window-excursion
-                                (with-current-buffer buffer
-                                  (save-excursion
-                                    (goto-char (marker-position marker))
-                                    (cons (line-number-at-pos) (current-column)))))))
+                      (file (buffer-file-name (marker-buffer marker)))
+                      (pos (marker-position marker)))
                 (list "--action"
-                      (concat "am startservice"
+                      (concat "am startservice "
                               "-a com.termux.RUN_COMMAND "
                               "-e com.termux.RUN_COMMAND_PATH "
                               (if (server-running-p)
@@ -343,10 +342,22 @@ PARAMS are described in `org-yaap--alert'."
                                 (expand-file-name invocation-name invocation-directory))
                               " --esa com.termux.RUN_COMMAND_ARGUMENTS "
                               (if (server-running-p)
-                                  (concat "-nw,-s," (expand-file-name "server" server-socket-dir) ","))
-                              "+" (number-to-string (car coords)) ":" (number-to-string (cdr coords)) "," file
-                              " com.termux/.app.RunCommandService")))
-            '("&")))))
+                                  (concat "-n,-nw,-s," (expand-file-name "server" server-socket-dir) ","))
+                              "--eval,'(org-yaap--termux-open \"" file "\" " (number-to-string pos) (if persistent " t " " nil ") "\"" title "\")'"
+                              " com.termux/.app.RunCommandService")))))))
+
+(defun org-yaap--termux-open (file pos &optional renotify title)
+  "Open FILE at POS and expand context.
+If RENOTIFY is non-nil, send the alert again with TITLE."
+  (find-file file)
+  (goto-char pos)
+  (org-reveal)
+  (when renotify
+    (org-yaap--alert-termux
+     (org-element-at-point)
+     :marker (point-marker)
+     :persistent t
+     :title title)))
 
 (defun org-yaap--get-alerts (heading)
   "Get all alerts relative to the due time for HEADING."
@@ -424,7 +435,6 @@ PARAMS are described in `org-yaap--alert'."
     (if (numberp org-yaap-daily-alert)
         (list org-yaap-daily-alert 0)
       org-yaap-daily-alert)))
-
 
 (provide 'org-yaap)
 

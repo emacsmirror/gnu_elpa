@@ -5,7 +5,8 @@
 (defun org-yaap-tests-get-heading (custom-id)
   "Get the heading with CUSTOM-ID from 'org-yaap-tests.org'."
   (find-file "tests/org-yaap-tests.org")
-  (org-link-open-from-string (format "[[%s]]" custom-id))
+  (let ((inhibit-message t))
+    (org-link-open-from-string (format "[[%s]]" custom-id)))
   (org-element-at-point))
 
 (ert-deftest org-yaap-should-alert-before-0 ()

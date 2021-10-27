@@ -235,7 +235,8 @@ Uses minute from TIMESTAMP if non-nil."
   "Determine if any alerts should be sent for HEADING."
   (let ((todo-type (org-element-property :todo-type heading))
         (tags (org-element-property :tags heading)))
-    (not (or (and org-yaap-todo-only (or (not (eq 'todo todo-type))
+    (not (or (string-empty-p (org-element-property :title heading))
+             (and org-yaap-todo-only (or (not (eq 'todo todo-type))
                                          (not (seq-intersection org-yaap-include-tags tags))))
              (and org-yaap-exclude-done (eq 'done todo-type))
              (seq-intersection org-yaap-exclude-tags tags)

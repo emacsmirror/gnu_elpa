@@ -1,5 +1,12 @@
 # -*- mode: org -*-
 
+* 0.0.3
+
+- Removed 'alert' package dependency
+- Not alerting for empty headings
+- Renotify on termux after clicking persistent notification
+
+
 * 0.0.2
 
 Initial release

@@ -37,6 +37,11 @@ yet.
       allow-external-apps = true
   #+end_src
 
+  Then install termux-api
+  #+begin_src sh
+    pkg install termux-api
+  #+end_src
+
 * Usage
   By default, you will be notified for all scheduled headings
   and headings with a deadline within your agenda files. If a heading

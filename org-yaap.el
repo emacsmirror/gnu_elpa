@@ -353,11 +353,16 @@ If RENOTIFY is non-nil, send the alert again with TITLE."
   (goto-char pos)
   (org-reveal)
   (when renotify
-    (org-yaap--alert-termux
-     (org-element-at-point)
-     :marker (point-marker)
-     :persistent t
-     :title title)))
+    (let ((heading (org-element-at-point))
+          (marker (point-marker)))
+      (run-with-timer
+       1 nil
+       (lambda ()
+         (org-yaap--alert-termux
+          heading
+          :marker marker
+          :persistent t
+          :title title))))))
 
 (defun org-yaap--get-alerts (heading)
   "Get all alerts relative to the due time for HEADING."

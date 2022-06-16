@@ -1,5 +1,13 @@
 # -*- mode: org -*-
 
+* 0.0.4
+
+- Removed --no-wait when launching emacsclient from termux on
+notification-click.
+
+- Fixed single quotes in documentation
+
+
 * 0.0.3
 
 - Removed 'alert' package dependency

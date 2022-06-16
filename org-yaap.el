@@ -110,11 +110,11 @@ heading to override this value like
                  (list (integer :tag "Hour" 9) (integer :tag "Minute" 0))))
 
 (defcustom org-yaap-todo-only nil
-  "Only alert headings in a 'todo' state."
+  "Only alert headings in a `todo' state."
   :type 'boolean)
 
 (defcustom org-yaap-exclude-done t
-  "Exclude headings in a 'done' state."
+  "Exclude headings in a `done' state."
   :type 'boolean)
 
 (defcustom org-yaap-overdue-alerts 30
@@ -123,7 +123,7 @@ heading to override this value like
 Requires `org-yaap-exclude-done' to be non-nil.
 
 If this is a number, it is the interval at which to resend an
-alert after the heading is due but not in a 'done' state.
+alert after the heading is due but not in a `done' state.
 
 If this is a list, each element represents an alert that will be
 sent that many minutes after the heading is due.
@@ -139,7 +139,7 @@ to override this value."
 
 Requires `org-yaap-todo-only' to be non-nil.
 
-List of tags to include on top of any headings in a 'todo' state."
+List of tags to include on top of any headings in a `todo' state."
   :type '(choice (const :tag "Off" nil)
                  (repeat :tag "Tags" (string :tag "tag"))))
 
@@ -285,7 +285,7 @@ Various PARAMS can be set:
     (apply #'org-yaap--alert-dbus heading params)))
 
 (defun org-yaap--alert-dbus (heading &rest params)
-  "Use the built in 'notifications' package to send an alert for HEADING.
+  "Use the built in `notifications' package to send an alert for HEADING.
 PARAMS are described in `org-yaap--alert'."
   (let ((persistent (plist-get params :persistent)))
     (notifications-notify
@@ -310,7 +310,7 @@ PARAMS are described in `org-yaap--alert'."
                       org-yaap-persistent-alert-id))))
 
 (defun org-yaap--alert-termux (heading &rest params)
-  "Use the 'termux-notification' command to send an alert for HEADING.
+  "Use the `termux-notification' command to send an alert for HEADING.
 PARAMS are described in `org-yaap--alert'."
   (let ((persistent (plist-get params :persistent))
         (title (or (plist-get params :title)

@@ -342,7 +342,7 @@ PARAMS are described in `org-yaap--alert'."
                                 (expand-file-name invocation-name invocation-directory))
                               " --esa com.termux.RUN_COMMAND_ARGUMENTS "
                               (if (server-running-p)
-                                  (concat "-n,-nw,-s," (expand-file-name "server" server-socket-dir) ","))
+                                  (concat "-nw,-s," (expand-file-name "server" server-socket-dir) ","))
                               "--eval,'(org-yaap--termux-open \"" file "\" " (number-to-string pos) (if persistent " t " " nil ") "\"" title "\")'"
                               " com.termux/.app.RunCommandService")))))))
 

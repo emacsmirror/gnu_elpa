@@ -1,5 +1,11 @@
 # -*- mode: org -*-
 
+* 0.0.5
+
+- If an Emacs frame exists, reuse it. Otherwise, create a new frame.
+- Fixed bug for link headings when checking for empty headings
+
+
 * 0.0.4
 
 - Removed --no-wait when launching emacsclient from termux on

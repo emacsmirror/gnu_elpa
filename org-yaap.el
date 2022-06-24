@@ -344,7 +344,7 @@ PARAMS are described in `org-yaap--alert'."
                               " --esa com.termux.RUN_COMMAND_ARGUMENTS "
                               (if (server-running-p)
                                   (concat (if (> (length (frame-list)) 1)
-                                              "--no-wait,--reuse-frame,"
+                                              "--no-wait,"
                                             "--tty,")
                                           "--socket-name," (expand-file-name "server" server-socket-dir) ","))
                               "--eval,'(org-yaap--termux-open \"" file "\" " (number-to-string pos) (if persistent " t " " nil ") "\"" title "\")'"

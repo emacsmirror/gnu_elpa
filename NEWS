@@ -1,5 +1,10 @@
 # -*- mode: org -*-
 
+* 0.0.6
+
+Removed Emacs 29 emacsclient option '--reuse-frame'
+
+
 * 0.0.5
 
 - If an Emacs frame exists, reuse it. Otherwise, create a new frame.

@@ -71,6 +71,21 @@ heading to override this value."
                  (const normal)
                  (const low)))
 
+(defcustom org-yaap-alert-timeout -1
+  "Alert timeout to use.
+
+Default -1 lets the notification daemon decide how long to keep
+the notification shown.  Special value 0 means no timeout and the
+notification daemon will not dismiss the alert automatically.
+Higher values are milliseconds until alerts are dismissed
+automatically.
+
+This can also be set with the ALERT_TIMEOUT property on a heading
+to override this value."
+  :type '(choice (const :tag "default" -1)
+                 (const :tag "no timeout" 0)
+                 (integer :tag "milliseconds")))
+
 (defcustom org-yaap-alert-before 0
   "Alert headings this many minutes before due time.
 
@@ -306,7 +321,7 @@ PARAMS are described in `org-yaap--alert'."
                       (run-with-timer
                        0 nil
                        (lambda () (apply #'org-yaap--alert-dbus heading params)))))
-     :timeout (if persistent 0)
+     :timeout (if persistent 0 (org-yaap--timeout heading))
      :replaces-id (if (or persistent (plist-get params :replace))
                       org-yaap-persistent-alert-id))))
 
@@ -420,6 +435,12 @@ If RENOTIFY is non-nil, send the alert again with TITLE."
   (if-let ((prop (org-element-property :ALERT_SEVERITY heading)))
       (intern prop)
     org-yaap-alert-severity))
+
+(defun org-yaap--timeout (heading)
+  "Get the timeout of alerts for HEADING."
+  (if-let ((prop (org-element-property :ALERT_TIMEOUT heading)))
+      (string-to-number prop)
+    org-yaap-alert-timeout))
 
 (defun org-yaap--alert-title (heading)
   "Get the alert title for HEADING."

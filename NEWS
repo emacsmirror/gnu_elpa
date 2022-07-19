@@ -1,5 +1,13 @@
 # -*- mode: org -*-
 
+* 0.1.0
+
+- Added ALERT_TIMEOUT option to customize the time before an alert is
+  dismissed
+
+- More documentation
+
+
 * 0.0.6
 
 Removed Emacs 29 emacsclient option '--reuse-frame'

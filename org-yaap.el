@@ -26,6 +26,17 @@
 
 ;; Yet another alert package for org mode.
 ;; Synchronously checks all headings for alerts to send.
+;;
+;; Enable it with "M-x org-yaap-mode".
+;;
+;; Customize "org-yaap" in order to see available options.  By
+;; default, you will be notified for all scheduled headings
+;; (`org-yaap-include-scheduled') and headings with a deadline
+;; (`org-yaap-include-deadline') within your agenda files.  If a
+;; heading only includes the date, you will be notified at 9am on the
+;; day of the heading (`org-yaap-daily-alert').  If you don't mark a
+;; heading as done, you will be repeatedly notified every 30 minutes
+;; after the heading was due (`org-yaap-overdue-alerts').
 
 ;;; Code:
 

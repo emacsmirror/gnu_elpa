@@ -6,9 +6,9 @@
    Use the macro =key-game= to create a new game.
 
    #+begin_src emacs-lisp
-     ;;;###autoload
+     ;;;###autoload (autoload 'my-game "my-game.el" "A game to demonstrate `key-game'.")
      (key-game my-game
-       "A game to demonstrate `key-game'"
+       "A game to demonstrate `key-game'."
        :title "My Game"
        :message "Welcome to my game."
        my-game-level-1
@@ -96,7 +96,9 @@
    For challenge frames, specify either a list of commands or key
    sequences. In order to figure out what those sequences are, you can
    use the functions =key-game--get-keys= or =key-game--get-commands=
-   to get the latest keypresses or commands entered, respectively.
+   to get the latest keypresses or commands entered, respectively. You
+   can also use the lossage =C-h l= to see the latest keys and
+   commands entered.
 
    #+begin_src emacs-lisp
      (key-game-frame my-game-level-1-frame-1
@@ -148,86 +150,90 @@
 *** :no-stats
 
     Disable showing statistics for this frame.
-** Creating a package with Eldev
-   Creating a key game is easiest with [[https://github.com/doublep/eldev][Eldev]]. See the [[https://gitlab.com/tygrdev/key-game-example][key game example]]
-   project for a demonstration.
 
-   First, initialize a git repository and add =key-game= as a
-   submodule:
+
+
+
+* Creating a package with Eldev
+  Creating a key game is easiest with [[https://github.com/doublep/eldev][Eldev]]. See the [[https://gitlab.com/tygrdev/key-game-example][key game example]]
+  project for a demonstration.
+
+  First, initialize a git repository and add =key-game= as a
+  submodule:
+
+  #+begin_src sh
+    mkdir my-key-game
+    cd my-key-game
+    git init
+    git submodule add https://gitlab.com/tygrdev/key-game.git deps/key-game
+  #+end_src
+
+  This will add =key-game= to the =deps= folder in your project. In
+  order to update =key-game=, use:
+
+  #+begin_src sh
+    git submodule foreach git pull
+  #+end_src
+
+  In the README, instruct other developers to clone the project using
+  the =--recursive= flag:
+
+  #+begin_src sh
+    git clone --recursive https://gitlab.com/my-org/my-key-game.git
+  #+end_src
+
+  Or set up modules after cloning:
+
+  #+begin_src sh
+    git clone https://gitlab.com/my-org/my-key-game.git
+    cd my-key-game
+    git submodule update --init --recursive
+  #+end_src
+
+** Setting up Eldev
+   From the project directory, run
 
    #+begin_src sh
-     mkdir my-key-game
-     cd my-key-game
-     git init
-     git submodule add https://gitlab.com/tygrdev/key-game.git deps/key-game
+     eldev init
    #+end_src
 
-   This will add =key-game= to the =deps= folder in your project. In
-   order to update =key-game=, use:
+   This will create an =Eldev= file in your project root. Modify this
+   file to include the =key-game= dependency when compiling, and
+   also include the =autoloads= Eldev plugin:
 
-   #+begin_src sh
-     git submodule foreach git pull
+   #+begin_src emacs-lisp
+     ; -*- mode: emacs-lisp; lexical-binding: t -*-
+
+     (eldev-use-plugin 'autoloads)
+
+     (eldev-use-local-dependency "deps/key-game")
+
+     (setq eldev-standard-excludes '(".*" "deps/" "*-autoloads.el"))
    #+end_src
 
-   In the README, instruct other developers to clone the project using
-   the =--recursive= flag:
+** Autoloading
+   For the main entry point into your game (the =key-game= macro
+   call), put a custom =autoload= cookie:
 
-   #+begin_src sh
-     git clone --recursive https://gitlab.com/my-org/my-key-game.git
+   #+begin_src emacs-lisp
+     ;;;###autoload (autoload 'my-key-game "my-key-game.el" "My very own key game.")
+     (key-game my-key-game
+       "My very own key game."
+       :title "My Key Game"
+       :message "Welcome to my key game!")
    #+end_src
 
-   Or set up modules after cloning:
+   See the function documentation for =autoload= for available
+   options.
 
-   #+begin_src sh
-     git clone https://gitlab.com/my-org/my-key-game.git
-     cd my-key-game
-     git submodule update --init --recursive
+** User installation instructions
+
+   In your README, instruct players to install both =key-game= and your
+   game.
+
+   #+begin_src emacs-lisp
+     (straight-use-package '(key-game :type git :host gitlab :repo "tygrdev/key-game"))
+     (straight-use-package '(key-game-example :type git :host gitlab :repo "tygrdev/key-game-example"))
    #+end_src
 
-*** Setting up Eldev
-    From the project directory, run
-
-    #+begin_src sh
-      eldev init
-    #+end_src
-
-    This will create an =Eldev= file in your project root. Modify this
-    file to include the =key-game= dependency when compiling, and
-    also include the =autoloads= Eldev plugin:
-
-    #+begin_src emacs-lisp
-      ; -*- mode: emacs-lisp; lexical-binding: t -*-
-
-      (eldev-use-plugin 'autoloads)
-
-      (eldev-use-local-dependency "deps/key-game")
-
-      (setq eldev-standard-excludes '(".*" "deps/" "*-autoloads.el"))
-    #+end_src
-
-*** Autoloading
-    For the main entry point into your game (the =key-game= macro
-    call), put a custom =autoload= cookie:
-
-    #+begin_src emacs-lisp
-      ;;;###autoload (autoload 'my-key-game "my-key-game.el" "My very own key game.")
-      (key-game my-key-game
-        "My very own key game."
-        :title "My Key Game"
-        :message "Welcome to my key game!")
-    #+end_src
-
-    See the function documentation for =autoload= for available
-    options.
-    
-*** User installation instructions
-
-    In your README, instruct players to install both =key-game= and your
-    game.
-
-    #+begin_src emacs-lisp
-      (straight-use-package '(key-game :type git :host gitlab :repo "tygrdev/key-game"))
-      (straight-use-package '(key-game-example :type git :host gitlab :repo "tygrdev/key-game-example"))
-    #+end_src
-
-    See the example key game project for more details.
+   See the example key game project for more details.

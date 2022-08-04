@@ -4,6 +4,7 @@
 
 ;; Author: Tyler Grinn <tylergrinn@gmail.com>
 ;; Version: 0.0.1
+;; Package-Requires: ((emacs "25.1"))
 ;; File: key-game.el
 ;; Keywords: games
 ;; URL: https://gitlab.com/tygrdev/key-game
@@ -32,6 +33,11 @@
 (require 'cl-lib)
 
 ;;;; Types:
+
+;; Fix compiler warnings about unknown slots
+(eval-when-compile
+  (defclass key-game--slots ()
+    ((completed) (commands) (keys) (attempts) (condition) (name))))
 
 (cl-defstruct key-game-level
   "Current level state in the key game."
@@ -165,7 +171,7 @@ The second argument is treated as a doc-string if it is a string.
 
 Accepted keys: commands, keys, read-only, no-stats.
 
-The rest of the arguments are evaluated with a blank buffer."
+The rest of the arguments INIT are evaluated with a blank buffer."
   (declare (indent 1) (doc-string 2))
   (let ((doc-string (and (stringp (car init)) (pop init)))
         (commands (prog1 (plist-get init :commands) (cl-remf init :commands)))
@@ -181,10 +187,10 @@ The rest of the arguments are evaluated with a blank buffer."
            (setf (key-game-frame-completed key-game--current-frame) nil)
          (setq key-game--current-frame
                (make-key-game-frame :name ',name
-                                      :no-stats ,no-stats
-                                      :keys ',keys
-                                      :commands ',commands
-                                      :condition ,(if condition `(lambda () ,condition)))))
+                                    :no-stats ,no-stats
+                                    :keys ',keys
+                                    :commands ',commands
+                                    :condition ,(if condition `(lambda () ,condition)))))
        (remove-overlays)
        (setq key-game--overlay (make-overlay 0 0))
        (setq key-game--continue nil)
@@ -193,7 +199,6 @@ The rest of the arguments are evaluated with a blank buffer."
          (erase-buffer)
          ,@init))))
 
-;;;###autoload
 (defmacro key-game-level (name &rest frames)
   "Create a level for the key game named NAME.
 
@@ -201,8 +206,8 @@ The second argument is treated as a doc-string if it is a string.
 
 Accepted keys: next, intro.
 
-The rest of the arguments should be `key-game-frame' symbols
-which will be displayed in a random order."
+The rest of the arguments FRAMES should be `key-game-frame'
+symbols which will be displayed in a random order."
   (declare (indent 1) (doc-string 2))
   (let ((doc-string (and (stringp (car frames)) (pop frames)))
         (next (prog1 (plist-get frames :next) (cl-remf frames :next)))
@@ -220,16 +225,15 @@ which will be displayed in a random order."
                (setq key-game--continue 'key-game--next-frame))
           '(key-game--next-frame)))))
 
-;;;###autoload
 (defmacro key-game (name &rest levels)
-  "Create a new key game.
+  "Create a new key game NAME.
 
 The second argument is treated as a doc-string if it is a string.
 
 Accepted keys: title, message.
 
-The rest of the arguments should be `key-game-level' symbols
-which will be displayed as a menu."
+The rest of the arguments LEVELS should be `key-game-level'
+symbols which will be displayed as a menu."
   (declare (indent 1) (doc-string 2))
   (let ((doc-string (and (stringp (car levels)) (pop levels)))
         (title (prog1 (plist-get levels :title) (cl-remf levels :title)))
@@ -308,8 +312,8 @@ member of the list."
 (defun key-game--check-frame ()
   "Check `key-game--current-frame' for completion.
 
-If the frame is complete, return `t'.  If partially complete,
-return `partial'.  Otherwise, return `nil'"
+If the frame is complete, return t.  If partially complete,
+return `partial'.  Otherwise, return nil"
   (catch 'result
     (with-slots (commands keys condition) key-game--current-frame
       (let* ((n (if commands (length commands) (length keys)))
@@ -328,7 +332,7 @@ return `partial'.  Otherwise, return `nil'"
     nil))
 
 (defun key-game--success ()
-  "Create a success message and allow C-c C-c"
+  "Create a success message and allow \\<key-game-mode-map>\\[key-game-continue]."
   (move-overlay key-game--overlay (point-max) (point-max))
   (overlay-put key-game--overlay 'after-string
                (substitute-command-keys
@@ -336,7 +340,7 @@ return `partial'.  Otherwise, return `nil'"
   (setq key-game--continue 'key-game--next-frame))
 
 (defun key-game--failure ()
-  "Create a failure message and allow C-c C-c"
+  "Create a failure message and allow \\<key-game-mode-map>\\[key-game-continue]."
   (with-slots (attempts name) key-game--current-frame
     (move-overlay key-game--overlay (point-max) (point-max))
     (overlay-put key-game--overlay 'after-string
@@ -348,7 +352,7 @@ return `partial'.  Otherwise, return `nil'"
     (setq key-game--continue name)))
 
 (defun key-game--hint ()
-  "Get a hint for the current frame"
+  "Get a hint for the current frame."
   (with-slots (commands keys) key-game--current-frame
     (concat "\n\nHint: "
             (mapconcat

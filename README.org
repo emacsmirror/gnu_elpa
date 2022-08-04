@@ -2,6 +2,8 @@
 
   A framework to create key-based tutorial games for Emacs.
 
+  [[file:demo/key-game.gif]]
+
 ** key-game
    Use the macro =key-game= to create a new game.
 

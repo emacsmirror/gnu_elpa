@@ -1,0 +1,165 @@
+#+TITLE: README
+
+* Key Game
+
+  A framework to create key-based tutorial games for Emacs.
+
+** User installation instructions
+
+   In your README, instruct players to install both =key-game= and your
+   game.
+
+   #+begin_src emacs-lisp
+     (straight-use-package '(key-game :type git :host gitlab :repo "tygrdev/key-game"))
+     (straight-use-package '(key-game-example :type git :host gitlab :repo "tygrdev/key-game-example"))
+   #+end_src
+
+   See the example key game project for more details.
+
+
+** key-game
+   Use the macro =key-game= to create a new game.
+
+   #+begin_src emacs-lisp
+     ;;;###autoload
+     (key-game my-game
+       "A game to demonstrate `key-game'"
+       :title "My Game"
+       :message "Welcome to my game."
+       my-game-level-1
+       my-game-level-2)
+   #+end_src
+
+   This will create an interactive function named =my-game= which will
+   switch the current buffer to the =*Key game*= buffer and show the
+   main menu for your game.
+
+*** :title
+    A string to be placed in the center of the =header-line=.
+
+*** :message
+    A string to insert before the main menu.
+
+
+*** :init
+    An s-expression which will be called upon entering the game. This
+    can be useful to set up minor modes and local variables necessary
+    to play your game.
+
+*** ...levels
+
+    Each level must be defined by using the =key-game-level= macro. The
+    documentation string for each level will be used to insert
+    navigation buttons in the main menu.
+
+** key-game-level
+
+   Use the macro =key-game-level= to create a level for your game.
+
+   #+begin_src emacs-lisp
+     (key-game-level my-game-level-1
+       "Level 1: Intro"
+       :intro my-game-level-1-intro
+       :next my-game-level-2
+       my-game-level-1-frame-1
+       my-game-level-1-frame-2)
+   #+end_src
+
+   This will create a level named =my-game-level-1=. When entering
+   this level, the =:intro= frame (optional) will be displayed first,
+   then it will call the rest of the frames in a random order. Finally
+   show a "level completed" frame which will either direct players to
+   the next level or back to the menu.
+
+*** :next
+    The next level to continue to after completing this one.
+
+*** :intro
+    A frame to display before beginning the level.
+
+
+*** ...frames
+
+    Each frame, and the intro if specified, must be defined by using
+    the =key-game-frame= macro.
+
+
+** key-game-frame
+
+   Use the macro =key-game-frame= to create a frame for your game.
+
+   Frames can be used as introductions to levels or as challenges
+   within a level. If used as an introduction, make sure to call
+
+   #+begin_src emacs-lisp
+     (insert (substitute-command-keys "Press \\[key-game-continue] to continue."))
+   #+end_src
+
+   To instruct users to start the challenges in a level.
+
+   Here is an example introduction frame:
+
+   #+begin_src emacs-lisp
+     (key-game-frame my-game-level-1-intro
+       "Introduction frame for level 1."
+       :read-only t
+       (insert (substitute-command-keys "\n\nThis is my game.
+
+     Press \\[key-game-continue] to continue.")))
+   #+end_src
+
+   For challenge frames, specify either a list of commands or key
+   sequences. In order to figure out what those sequences are, you can
+   use the functions =key-game--get-keys= or =key-game--get-commands=
+   to get the latest keypresses or commands entered, respectively.
+
+   #+begin_src emacs-lisp
+     (key-game-frame my-game-level-1-frame-1
+       "Demonstration of key-based validation."
+       :read-only t
+       :keys ("M-f")
+       (insert "\n\nPress M-f.")
+       (goto-char (point-min)))
+   #+end_src
+
+   #+begin_src emacs-lisp
+     (key-game-frame my-game-level-1-frame-2
+       "Demonstration of command-based validation."
+       :read-only t
+       :commands (next-line)
+       (insert "\n\nNavigate to the next line.")
+       (goto-char (point-min)))
+   #+end_src
+
+   In addition to commands or key sequences, you can also specify a
+   =:condition=, which is an s-expression which will be evaluated
+   after the commands or keys are satisfied.
+
+
+*** :commands
+
+    A list of commands which must be pressed by the player in order to
+    complete this frame.
+
+
+*** :keys
+
+    A list of key sequences which must be pressed by the player in
+    order to complete this frame.
+
+
+*** :condition
+
+    An s-expression which will be evaluated after either =:keys= or
+    =:commands= are satisfied. If it returns =t=, the frame is
+    considered complete, otherwise it is considered failed.
+
+
+*** :read-only
+
+    Whether or not to activate read-only-mode.
+
+
+*** :no-stats
+
+    Disable showing statistics for this frame.

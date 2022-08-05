@@ -131,6 +131,7 @@ Can be overridden for individual frames with the :mode option.")
 
 ;;;; Header line:
 
+
 (defun key-game-header--stats ()
   "Statistics about the current level."
   (if (and key-game--current-level key-game--current-frame
@@ -147,13 +148,16 @@ Can be overridden for individual frames with the :mode option.")
                                    (if (<= (oref frame attempts) 0)
                                        "."
                                      "x")))
-                             (reverse completed-frames))
+                             (reverse completed-frames)
+                             "")
                   (if (member current-frame outstanding-frames)
                       (if (= 0 current-attempts)
                           (if current-frame-completed
                               "."
                             "o")
-                        "x"))
+                        "x")
+                    (if outstanding-frames
+                        "-"))
                   (make-string (max 0 (1- (length outstanding-frames))) ?-))))))
 
 (defun key-game-header--center ()

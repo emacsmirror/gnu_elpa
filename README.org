@@ -27,11 +27,21 @@
 *** :message
     A string to insert before the main menu.
 
-
 *** :init
     An s-expression which will be called upon entering the game. This
     can be useful to set up minor modes and local variables necessary
     to play your game.
+    
+*** :prefix
+
+    A key sequence string which will be the prefix key for the
+    =key-game-command-map=. Default is =C-c=.
+    
+*** :mode
+
+    Set the default major mode. The major mode can be overridden by
+    each frame by passing in the =:mode= keyword. If not specified,
+    =fundamental-mode= will be used.
 
 *** ...levels
 
@@ -76,13 +86,7 @@
    Use the macro =key-game-frame= to create a frame for your game.
 
    Frames can be used as introductions to levels or as challenges
-   within a level. If used as an introduction, make sure to call
-
-   #+begin_src emacs-lisp
-     (insert (substitute-command-keys "Press \\[key-game-continue] to continue."))
-   #+end_src
-
-   To instruct users to start the challenges in a level.
+   within a level.
 
    Here is an example introduction frame:
 
@@ -90,9 +94,7 @@
      (key-game-frame my-game-level-1-intro
        "Introduction frame for level 1."
        :read-only t
-       (insert (substitute-command-keys "\n\nThis is my game.
-
-     Press \\[key-game-continue] to continue.")))
+       (insert "\n\nThis is my game."))
    #+end_src
 
    For challenge frames, specify either a list of commands or key
@@ -124,7 +126,6 @@
    =:condition=, which is an s-expression which will be evaluated
    after the commands or keys are satisfied.
 
-
 *** :commands
 
     A list of commands which must be pressed by the player in order to
@@ -148,13 +149,13 @@
 
     Whether or not to activate read-only-mode.
 
+*** :mode
+
+    Set the major mode for this frame.
 
 *** :no-stats
 
     Disable showing statistics for this frame.
-
-
-
 
 * Creating a package with Eldev
   Creating a key game is easiest with [[https://github.com/doublep/eldev][Eldev]]. See the [[https://gitlab.com/tygrdev/key-game-example][key game example]]

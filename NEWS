@@ -1,0 +1,11 @@
+# -*- mode: org -*-
+
+* 0.1.0
+
+- Removed defunct :init keyword from key-game macro
+- Added :setup keyword. This will be evaluated for each frame in a game.
+
+* 0.0.1
+
+Initial release
+

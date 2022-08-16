@@ -3,7 +3,7 @@
 ;; Copyright (C) 2021 Free Software Foundation, Inc.
 
 ;; Author: Tyler Grinn <tylergrinn@gmail.com>
-;; Version: 0.0.1
+;; Version: 0.1.0
 ;; Package-Requires: ((emacs "25.1"))
 ;; File: key-game.el
 ;; Keywords: games
@@ -106,6 +106,10 @@ level.")
 
 Can be overridden for individual frames with the :mode option.")
 (put 'key-game-default-mode 'permanent-local t)
+
+(defvar-local key-game-setup nil
+  "Setup function for every frame.")
+(put 'key-game-setup 'permanent-local t)
 
 (defvar-local key-game--current-frame nil
   "Current frame being displayed.")
@@ -266,6 +270,7 @@ The rest of the arguments INIT are evaluated with a blank buffer."
        (funcall (or ',mode key-game-default-mode 'fundamental-mode))
        (read-only-mode ,(if read-only 1 -1))
        (key-game-mode 1)
+       (if key-game-setup (funcall key-game-setup))
        (if (and key-game--current-frame
                 (eq ',name (oref key-game--current-frame name)))
            (oset key-game--current-frame completed nil)
@@ -318,7 +323,7 @@ symbols which will be displayed in a random order."
 
 The second argument is treated as a doc-string if it is a string.
 
-Accepted keys: title, message, prefix, mode.
+Accepted keys: title, message, prefix, mode, setup.
 
 The rest of the arguments LEVELS should be `key-game-level'
 symbols which will be displayed as a menu."
@@ -328,7 +333,7 @@ symbols which will be displayed as a menu."
         (message (prog1 (plist-get levels :message) (cl-remf levels :message)))
         (prefix (prog1 (plist-get levels :prefix) (cl-remf levels :prefix)))
         (mode (prog1 (plist-get levels :mode) (cl-remf levels :mode)))
-        (init (prog1 (plist-get levels :init) (cl-remf levels :init))))
+        (setup (prog1 (plist-get levels :setup) (cl-remf levels :setup))))
     `(defun ,name ()
        ,doc-string
        (interactive)
@@ -356,8 +361,11 @@ symbols which will be displayed as a menu."
          (newline 2)
          (insert (substitute-command-keys "You can also press \\[key-game-menu] to return to this menu at any time."))
          (goto-char (point-min))
-         ,init))))
+         ,@(if setup
+               `((setq key-game-setup (lambda () ,setup))
+                 ,setup))))))
 
+       
 ;;;; Utility expressions:
 
 (defun key-game--get-keys (n)

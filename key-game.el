@@ -3,7 +3,7 @@
 ;; Copyright (C) 2021 Free Software Foundation, Inc.
 
 ;; Author: Tyler Grinn <tylergrinn@gmail.com>
-;; Version: 0.1.0
+;; Version: 0.1.1
 ;; Package-Requires: ((emacs "25.1"))
 ;; File: key-game.el
 ;; Keywords: games
@@ -487,9 +487,9 @@ Calls the next level if no more frames exist."
   (insert "\n\nCongratulations!\n\nYou've completed "
           (documentation (oref key-game--current-level name))
           (substitute-command-keys "\n\nPress \\[key-game-continue] to "))
-  (if-let ((next (oref key-game--current-level next)))
+  (if (oref key-game--current-level next)
       (progn
-        (setq key-game--continue next)
+        (setq key-game--continue (oref key-game--current-level next))
         (insert "continue to the next level."))
     (setq key-game--continue 'key-game-menu)
     (insert "return to the main menu"))

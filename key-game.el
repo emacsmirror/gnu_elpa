@@ -280,7 +280,7 @@ Can be overridden for individual frames with the :mode option.")
           (define-key key-game-mode-map
                       (kbd "C-c")
                       key-game-command-map))
-         ((string-empty-p key-game-prefix)
+         ((string= key-game-prefix "")
           (setcdr key-game-mode-map (cdr key-game-command-map)))
          (t
           (define-key key-game-mode-map

@@ -324,7 +324,7 @@ levels to the game."
   (let ((levels (intern (format "%s-levels" name))))
     (setq mode (key-game--get-major-mode mode))
     `(progn
-       (defvar ,levels nil ,(format "Levels for %s" name))
+       (eval-and-compile (defvar ,levels nil ,(format "Levels for %s" name)))
        (key-game-font-lock-keywords ,name)
        (cl-defmacro ,(intern (format "%s-level" name))
            (name doc-string &rest frames &key next random &allow-other-keys)

@@ -171,6 +171,9 @@ Can be overridden for individual frames with the :mode option.")
 (defvar-local key-game--continue nil
   "Function to continue to the next frame/level.")
 
+(defvar key-game--last-frame nil
+  "Last frame symbol to be created.")
+
 ;;;; Font lock
 
 (defun key-game-font-lock-keywords (bound)
@@ -364,17 +367,25 @@ displayed in the order they are defined unless RANDOM is non-nil.")
          (declare (indent 1) (doc-string 2))
          (cl-remf frames :next)
          (cl-remf frames :random)
-         (let ((level (key-game--gen-level-symbol ',name name)))
+         (let ((level (intern (format "%s-%s" ',name name))))
            `(prog1
                 (key-game-level ,level
                   ,doc-string
                   ,(if next (intern (format "%s-%s" ',name next)))
                   ,random)
+              (key-game--register-level ',',name ',level)
+              (setq key-game--last-frame (intern (format "%s-0" ',level)))
               (cl-macrolet
                   ((intro (&rest body)
-                     `(key-game-frame ,(key-game--gen-intro-symbol ',level) ,@body))
+                     (let ((intro (intern (format "%s-intro" ',level))))
+                       `(progn
+                          (key-game--register-intro ',',level ',intro)
+                          (key-game-frame ,intro ,@body))))
                    (frame (&rest body)
-                     `(key-game-frame ,(key-game--gen-frame-symbol ',level) ,@body)))
+                     (let ((frame (key-game--gen-frame-symbol)))
+                       `(progn
+                          (key-game--register-frame ',',level ',frame)
+                          (key-game-frame ,frame ,@body)))))
                 ,@frames))))
 
        ;; Key game
@@ -561,36 +572,34 @@ inserted before the menu."
   (insert (substitute-command-keys "You can also press \\[key-game-menu] to return to this menu at any time."))
   (goto-char (point-min)))
 
-(defun key-game--gen-level-symbol (game level)
-  "Generate a level symbol for GAME named LEVEL.
+(defun key-game--register-level (game level)
+  "Register level LEVEL with game GAME.
 
 GAME and LEVEL are both symbols."
-  (let ((name (intern (format "%s-%s" game level))))
     ;; Register level with game
     (function-put game 'key-game-levels
-                  `(,@(function-get game 'key-game-levels) ,name))
-    ;; Clear all frames from level
-    (function-put name 'key-game-frames nil)
-    name))
+                  `(,@(function-get game 'key-game-levels) ,level)))
 
-(defun key-game--gen-frame-symbol (level)
+(defun key-game--gen-frame-symbol ()
   "Generate the next frame symbol for LEVEL.
 
 The first frame will be named LEVEL-1, the next LEVEL-2, LEVEL-3
 and so on."
-  (let* ((frames (function-get level 'key-game-frames))
-         (last-frame (or (car (last frames)) (intern (format "%s-0" level))))
-         (next-frame (intern (replace-regexp-in-string
-                              "[[:digit:]]+$"
-                              (lambda (m)
-                                (number-to-string (1+ (string-to-number m))))
-                              (symbol-name last-frame)))))
-    (function-put level 'key-game-frames `(,@frames ,next-frame))
-    next-frame))
+  (setq key-game--last-frame
+        (intern (replace-regexp-in-string
+                 "[[:digit:]]+$"
+                 (lambda (m)
+                   (number-to-string (1+ (string-to-number m))))
+                 (symbol-name key-game--last-frame)))))
 
-(defun key-game--gen-intro-symbol (level)
-  "Generate an intro symbol for LEVEL."
-  (function-put level 'key-game-intro (intern (format "%s-intro" level))))
+(defun key-game--register-intro (level intro)
+  "Register INTRO frame with LEVEL."
+  (function-put level 'key-game-intro intro))
+
+(defun key-game--register-frame (level frame)
+  "Register FRAME with LEVEL."
+  (function-put level 'key-game-frames
+                `(,@(function-get level 'key-game-frames) ,frame)))
 
 (defun key-game--get-keys (n)
   "Get N latest keys."

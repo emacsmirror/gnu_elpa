@@ -8,7 +8,6 @@
    Use the macro =key-game= to create a new game.
 
    #+begin_src emacs-lisp
-     ;;;###autoload (autoload 'my-game "my-game" "A game to demonstrate `key-game'.")
      (key-game my-game
        "A game to demonstrate `key-game'."
        :title "My Game"
@@ -277,7 +276,11 @@
    call), put a custom =autoload= cookie:
 
    #+begin_src emacs-lisp
-     ;;;###autoload (autoload 'my-key-game "my-key-game" "My very own key game.")
+     ;;;###autoload
+     (autoload 'my-key-game "my-key-game"
+       "My very own key game."
+       t 'macro)
+
      (key-game my-key-game
        "My very own key game."
        :title "My Key Game"
@@ -361,5 +364,3 @@
          :keys ("o")
          "\n\nType `o'"))
     #+end_src
-
-  

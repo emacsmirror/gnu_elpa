@@ -171,8 +171,24 @@ Can be overridden for individual frames with the :mode option.")
 (defvar-local key-game--continue nil
   "Function to continue to the next frame/level.")
 
-;;;; Header line:
+;;;; Font lock
 
+(defun key-game-font-lock-keywords (bound)
+  "Syntax highlighting within level definitions for `key-game's.
+
+BOUND is the limit of the search for keywords."
+  (when (re-search-forward "\\_<\\(?:frame\\|intro\\)\\_>" bound t)
+    (let ((data (match-data))
+          (container (ignore-errors
+                       (save-excursion (up-list -2) (forward-char)
+                                       (intern (thing-at-point 'symbol))))))
+      (when (and container (function-get container 'key-game))
+        (set-match-data data)
+        t))))
+
+(font-lock-add-keywords 'emacs-lisp-mode '(key-game-font-lock-keywords))
+
+;;;; Header line:
 
 (defun key-game-header--stats ()
   "Statistics about the current level."
@@ -319,14 +335,16 @@ SETUP is an s-expression which will be evaluated for each frame.
 
 This macro defines an interactive function NAME which will launch
 the key game.  Additionally, it defines a macro NAME-level to add
-levels to the game."
+levels to the game.
+
+Evaluating a `key-game' form will clear all levels from the game."
   (declare (indent 1) (doc-string 2))
-  (let ((levels (intern (format "%s-levels" name))))
+  (function-put name 'key-game-levels nil) ; Remove all levels
+  (let ((make-level (intern (format "%s-level" name))))
+    (function-put make-level 'key-game t) ; Used for `font-lock-mode'
     (setq mode (key-game--get-major-mode mode))
     `(progn
-       (eval-and-compile (defvar ,levels nil ,(format "Levels for %s" name)))
-       (key-game-font-lock-keywords ,name)
-       (cl-defmacro ,(intern (format "%s-level" name))
+       (cl-defmacro ,make-level
            (name doc-string &rest frames &key next random &allow-other-keys)
          ,(concat "Create a new level for `" (symbol-name name) "' named NAME.
 
@@ -346,9 +364,7 @@ displayed in the order they are defined unless RANDOM is non-nil.")
          (declare (indent 1) (doc-string 2))
          (cl-remf frames :next)
          (cl-remf frames :random)
-         (let ((level (intern (format "%s-%s" ',name name))))
-           (add-to-list ',levels level t)
-           (function-put level 'key-game-frames nil)
+         (let ((level (key-game--gen-level-symbol ',name name)))
            `(prog1
                 (key-game-level ,level
                   ,doc-string
@@ -356,13 +372,9 @@ displayed in the order they are defined unless RANDOM is non-nil.")
                   ,random)
               (cl-macrolet
                   ((intro (&rest body)
-                     `(function-put
-                      ',',level 'key-game-intro
-                       (key-game-frame ,(intern (format "%s-intro" ',level))
-                         ,@body)))
+                     `(key-game-frame ,(key-game--gen-intro-symbol ',level) ,@body))
                    (frame (&rest body)
-                     (let ((frame (key-game--gen-frame-symbol ',level)))
-                       `(key-game-frame ,frame ,@body))))
+                     `(key-game-frame ,(key-game--gen-frame-symbol ',level) ,@body)))
                 ,@frames))))
 
        ;; Key game
@@ -372,13 +384,16 @@ displayed in the order they are defined unless RANDOM is non-nil.")
          (key-game--buffer-setup ',name ,title ,prefix ',mode (lambda () ,setup))
          (let ((inhibit-read-only t))
            (erase-buffer)
-           (key-game--insert-menu ,levels ,message)
+           (key-game--insert-menu ',name ,message)
            ,setup)))))
 
 (cl-defmacro key-game-frame (name &rest init
                                   &key mode commands keys condition read-only no-stats
                                   &allow-other-keys)
-  "Create a frame of the key game named NAME.
+  "Create a frame named NAME for a key game.
+
+If using `frame' or `intro' macros, NAME is generated
+automatically and should not be specified.
 
 MODE is the major mode for this frame, overriding the game's
 default mode if it is set.  Appending \"-mode\" to this is
@@ -495,26 +510,6 @@ order.  Otherwise, display them in the order they were defined."
                          "\n\n\nPress \\[key-game-continue] to continue.")))
        (key-game--next-frame))))
 
-(defmacro key-game-font-lock-keywords (name)
-  "Add FRAME, INTRO highlighting within level definition for `key-game' NAME."
-  (let ((keywords (intern (format "%s-font-lock-keywords" name))))
-    `(prog1
-         (defun ,keywords (bound)
-           ,(format "Add FRAME, INTRO highlighting within %s-level macro." name)
-           (when (re-search-forward "\\_<\\(frame\\|intro\\)\\_>" bound t)
-             (let ((data (match-data))
-                   (end (match-end 1)))
-               (ignore-errors
-                 (up-list -2)
-                 (when (looking-at ,(format "(\\_<%s-level\\_>"
-                                            (regexp-quote (symbol-name name))))
-                   (goto-char end)
-                   (set-match-data data)
-                   t)))))
-       (add-hook 'emacs-lisp-mode-hook (lambda () (font-lock-add-keywords nil '(,keywords))))
-       (when (eq major-mode 'emacs-lisp-mode)
-         (font-lock-add-keywords nil '(,keywords))))))
-
 ;;;; Utility expressions:
 
 (eval-and-compile
@@ -550,14 +545,14 @@ called before each frame."
   (remove-overlays)
   (setq key-game--overlay (make-overlay 0 0)))
 
-(defun key-game--insert-menu (levels message)
+(defun key-game--insert-menu (game message)
   "Insert a main menu.
 
-LEVELS are a list of functions for each level in the current
-game.  MESSAGE will be inserted before the menu."
+GAME is the symbol for the current game.  MESSAGE will be
+inserted before the menu."
   (newline 2)
-  (insert message)
-  (dolist (level levels)
+  (if message (insert message))
+  (dolist (level (function-get game 'key-game-levels))
     (newline 2)
     (insert-button (documentation level) 'action `(lambda (_) (,level))))
   (newline 2)
@@ -565,6 +560,18 @@ game.  MESSAGE will be inserted before the menu."
   (newline 2)
   (insert (substitute-command-keys "You can also press \\[key-game-menu] to return to this menu at any time."))
   (goto-char (point-min)))
+
+(defun key-game--gen-level-symbol (game level)
+  "Generate a level symbol for GAME named LEVEL.
+
+GAME and LEVEL are both symbols."
+  (let ((name (intern (format "%s-%s" game level))))
+    ;; Register level with game
+    (function-put game 'key-game-levels
+                  `(,@(function-get game 'key-game-levels) ,name))
+    ;; Clear all frames from level
+    (function-put name 'key-game-frames nil)
+    name))
 
 (defun key-game--gen-frame-symbol (level)
   "Generate the next frame symbol for LEVEL.
@@ -580,6 +587,10 @@ and so on."
                               (symbol-name last-frame)))))
     (function-put level 'key-game-frames `(,@frames ,next-frame))
     next-frame))
+
+(defun key-game--gen-intro-symbol (level)
+  "Generate an intro symbol for LEVEL."
+  (function-put level 'key-game-intro (intern (format "%s-intro" level))))
 
 (defun key-game--get-keys (n)
   "Get N latest keys."

@@ -3,7 +3,7 @@
 ;; Copyright (C) 2021 Free Software Foundation, Inc.
 
 ;; Author: Tyler Grinn <tylergrinn@gmail.com>
-;; Version: 0.2.0
+;; Version: 1.0.0
 ;; Package-Requires: ((emacs "25.1"))
 ;; File: key-game.el
 ;; Keywords: games

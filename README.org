@@ -4,6 +4,68 @@
 
   [[file:demo/key-game.gif]]
 
+** Breaking changes
+*** 0.0.1 -> 1.0.0+
+    This is a significant major change to =key-game=.
+**** =key-game= macro
+     Levels no longer need to be specified. Creating a level registers
+     it with the =key-game= automatically.
+**** =key-game-level= macro
+     Removed. Use =NAME-level=, where NAME is the name of the
+     =key-game=. =NAME-level= now displays frames in the order they
+     are defined. In order to restore the old default behavior, set
+     the =:random= keyword argument.
+**** =key-game-frame= macro
+     Removed. Use the =intro= and =frame= macros defined within the
+     scope of a =NAME-level= macro.
+**** Example migration
+     The new syntax is more compact and less verbose. Namespacing is
+     done automatically. Frames and intros are now anonymous. If the
+     first non-keyword argument to a frame or intro is a string, it is
+     inserted into the buffer.
+
+     Old:
+     #+begin_src emacs-lisp
+       (key-game example
+         "Example key game."
+         :title "Example Key Game"
+         example-level-1)
+
+       (key-game-level example-level-1
+         "Level 1"
+         :intro example-level-1-intro
+         example-level-1-frame-1)
+
+       (key-game-frame example-level-1-intro
+         :read-only t
+         (save-excursion
+           (insert "\n\nExample intro.")))
+
+       (key-game-frame example-level-1-frame-1
+         :read-only t
+         :keys ("o")
+         (save-excursion
+           (insert "\n\nType `o'")))
+     #+end_src
+
+     New:
+     #+begin_src emacs-lisp
+       (key-game example
+         "Example key game."
+         :title "Example Key Game")
+
+       (example-level level-1
+         "Level 1"
+         :random t
+         (intro
+          :read-only t
+          "\n\nExample intro.")
+         (frame
+          :read-only t
+          :keys ("o")
+          "\n\nType `o'"))
+     #+end_src
+
 ** key-game
    Use the macro =key-game= to create a new game.
 
@@ -187,7 +249,7 @@
 *** :mode
 
     Set the major mode for this frame. This overrides the default
-    major for the game, if defined, =fundamental-mode=
+    major mode for the game, if defined, =fundamental-mode=
     otherwise. Appending =-mode= to this parameter is optional.
 
 *** :no-stats

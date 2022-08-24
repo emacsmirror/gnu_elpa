@@ -171,7 +171,7 @@ Can be overridden for individual frames with the :mode option.")
 (defvar-local key-game--continue nil
   "Function to continue to the next frame/level.")
 
-(defvar key-game--last-frame nil
+(defvar key-game--last-frame 'key-game-0
   "Last frame symbol to be created.")
 
 ;;;; Font lock

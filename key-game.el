@@ -533,13 +533,10 @@ order.  Otherwise, display them in the order they were defined."
 (eval-and-compile
   (defun key-game--get-major-mode (name)
     "Get the symbol for the major mode from NAME."
-    (cond
-     ((null name)
-      'fundamental-mode)
-     ((string-match-p "-mode$" (symbol-name name))
-      name)
-     (t
-      (intern (format "%s-mode" name))))))
+    (when name
+      (if (string-match-p "-mode$" (symbol-name name))
+          name
+        (intern (format "%s-mode" name))))))
 
 (defun key-game--buffer-setup (name title prefix mode setup)
   "Set up a buffer for a key game.

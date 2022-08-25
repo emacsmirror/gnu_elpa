@@ -340,9 +340,7 @@ levels to the game.
 
 Evaluating a `key-game' form will clear all levels from the game."
   (declare (indent 1) (doc-string 2))
-  (function-put name 'key-game-levels nil) ; Remove all levels
   (let ((make-level (intern (format "%s-level" name))))
-    (function-put make-level 'key-game t) ; Used for `font-lock-mode'
     (setq mode (key-game--get-major-mode mode))
     `(prog1
          (defun ,name ()
@@ -353,6 +351,8 @@ Evaluating a `key-game' form will clear all levels from the game."
              (erase-buffer)
              (key-game--insert-menu ',name ,message)
              ,setup))
+       (function-put ',name 'key-game-levels nil) ; Remove all levels
+       (function-put ',make-level 'key-game t) ; Used for `font-lock-mode'
        (cl-defmacro ,make-level
            (name doc-string &rest frames &key next random &allow-other-keys)
          ,(concat "Create a new level for `" (symbol-name name) "' named NAME.

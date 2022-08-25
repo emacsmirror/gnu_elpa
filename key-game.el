@@ -171,8 +171,6 @@ Can be overridden for individual frames with the :mode option.")
 (defvar-local key-game--continue nil
   "Function to continue to the next frame/level.")
 
-(defvar key-game--last-frame 'key-game-0
-  "Last frame symbol to be created.")
 
 ;;;; Font lock
 
@@ -346,7 +344,15 @@ Evaluating a `key-game' form will clear all levels from the game."
   (let ((make-level (intern (format "%s-level" name))))
     (function-put make-level 'key-game t) ; Used for `font-lock-mode'
     (setq mode (key-game--get-major-mode mode))
-    `(progn
+    `(prog1
+         (defun ,name ()
+           ,doc-string
+           (interactive)
+           (key-game--buffer-setup ',name ,title ,prefix ',mode (lambda () ,setup))
+           (let ((inhibit-read-only t))
+             (erase-buffer)
+             (key-game--insert-menu ',name ,message)
+             ,setup))
        (cl-defmacro ,make-level
            (name doc-string &rest frames &key next random &allow-other-keys)
          ,(concat "Create a new level for `" (symbol-name name) "' named NAME.
@@ -367,43 +373,44 @@ displayed in the order they are defined unless RANDOM is non-nil.")
          (declare (indent 1) (doc-string 2))
          (cl-remf frames :next)
          (cl-remf frames :random)
-         (let ((level (intern (format "%s-%s" ',name name))))
+         (let ((level (intern (format "%s-%s" ',name name)))
+               (i 0)
+               intro-symbol
+               frame-symbols)
+           (setq frames
+                 (mapcar
+                  (lambda (frame)
+                    (let ((sym (pop frame)))
+                      (cond
+                       ((eq 'intro sym)
+                        (setq intro-symbol (intern (format "%s-intro" level)))
+                        (push intro-symbol frame))
+                       ((eq 'frame sym)
+                        (cl-incf i)
+                        (let ((frame-sym (intern (format "%s-%d" level i))))
+                          (push frame-sym frame-symbols)
+                          (push frame-sym frame)))
+                       (t
+                        (signal 'error (format "`%s' is not one of `frame' or `intro'." sym)))))
+                    (push 'key-game-frame frame))
+                  frames))
            `(prog1
                 (key-game-level ,level
                   ,doc-string
                   ,(if next (intern (format "%s-%s" ',name next)))
                   ,random)
-              (key-game--register-level ',',name ',level)
-              (setq key-game--last-frame (intern (format "%s-0" ',level)))
-              (cl-macrolet
-                  ((intro (&rest body)
-                     (let ((intro (intern (format "%s-intro" ',level))))
-                       `(progn
-                          (key-game--register-intro ',',level ',intro)
-                          (key-game-frame ,intro ,@body))))
-                   (frame (&rest body)
-                     (let ((frame (key-game--gen-frame-symbol)))
-                       `(progn
-                          (key-game--register-frame ',',level ',frame)
-                          (key-game-frame ,frame ,@body)))))
-                ,@frames))))
-
-       ;; Key game
-       (defun ,name ()
-         ,doc-string
-         (interactive)
-         (key-game--buffer-setup ',name ,title ,prefix ',mode (lambda () ,setup))
-         (let ((inhibit-read-only t))
-           (erase-buffer)
-           (key-game--insert-menu ',name ,message)
-           ,setup)))))
+              ,@frames
+              (function-put ',level 'key-game-intro ',intro-symbol)
+              (function-put ',level 'key-game-frames ',(nreverse frame-symbols))
+              (function-put ',',name 'key-game-levels
+                            `(,@(function-get ',',name 'key-game-levels) ,',level))))))))
 
 (cl-defmacro key-game-frame (name &rest init
                                   &key mode commands keys condition read-only no-stats
                                   &allow-other-keys)
   "Create a frame named NAME for a key game.
 
-If using `frame' or `intro' macros, NAME is generated
+When using `frame' or `intro' macros, NAME is generated
 automatically and should not be specified.
 
 MODE is the major mode for this frame, overriding the game's
@@ -571,35 +578,6 @@ inserted before the menu."
   (newline 2)
   (insert (substitute-command-keys "You can also press \\[key-game-menu] to return to this menu at any time."))
   (goto-char (point-min)))
-
-(defun key-game--register-level (game level)
-  "Register level LEVEL with game GAME.
-
-GAME and LEVEL are both symbols."
-    ;; Register level with game
-    (function-put game 'key-game-levels
-                  `(,@(function-get game 'key-game-levels) ,level)))
-
-(defun key-game--gen-frame-symbol ()
-  "Generate the next frame symbol for LEVEL.
-
-The first frame will be named LEVEL-1, the next LEVEL-2, LEVEL-3
-and so on."
-  (setq key-game--last-frame
-        (intern (replace-regexp-in-string
-                 "[[:digit:]]+$"
-                 (lambda (m)
-                   (number-to-string (1+ (string-to-number m))))
-                 (symbol-name key-game--last-frame)))))
-
-(defun key-game--register-intro (level intro)
-  "Register INTRO frame with LEVEL."
-  (function-put level 'key-game-intro intro))
-
-(defun key-game--register-frame (level frame)
-  "Register FRAME with LEVEL."
-  (function-put level 'key-game-frames
-                `(,@(function-get level 'key-game-frames) ,frame)))
 
 (defun key-game--get-keys (n)
   "Get N latest keys."

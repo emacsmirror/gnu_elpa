@@ -402,8 +402,10 @@ displayed in the order they are defined unless RANDOM is non-nil.")
               ,@frames
               (function-put ',level 'key-game-intro ',intro-symbol)
               (function-put ',level 'key-game-frames ',(nreverse frame-symbols))
-              (function-put ',',name 'key-game-levels
-                            `(,@(function-get ',',name 'key-game-levels) ,',level))))))))
+              (let ((levels (function-get ',',name 'key-game-levels)))
+                (unless (member ',level levels)
+                  (function-put ',',name 'key-game-levels
+                                (append levels (list ',level)))))))))))
 
 (cl-defmacro key-game-frame (name &rest init
                                   &key mode commands keys condition read-only no-stats

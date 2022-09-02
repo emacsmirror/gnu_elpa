@@ -60,7 +60,6 @@
   :PROPERTIES:
   :CUSTOM_ID: daily-alert
   :END:
-
 * Yaap test custom alert time
   SCHEDULED: <2021-10-24 Sun>
   :PROPERTIES:
@@ -79,4 +78,10 @@
   :PROPERTIES:
   :CUSTOM_ID: overdue-list
   :ALERT_OVERDUE: 13 34
+  :END:
+
+* Yaap test diary alert
+  SCHEDULED: <%%(diary-cyclic 7 9 2 2022)>
+  :PROPERTIES:
+  :CUSTOM_ID: diary-alert
   :END:

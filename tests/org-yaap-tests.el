@@ -133,3 +133,11 @@ specified."
             heading
             '(timestamp
               (:year-start 2021 :month-start 10 :day-start 24 :hour-start 9 :minute-start 34))))))
+
+(ert-deftest org-yaap-diary-alert ()
+  "Should alert for a heading with a diary sexp specified if the
+timestamp is exactly 9am."
+  (should (org-yaap--should-alert
+           (org-yaap-tests-get-heading "#diary-alert")
+           '(timestamp
+             (:year-start 2022 :month-start 9 :day-start 2 :hour-start 9 :minute-start 0)))))

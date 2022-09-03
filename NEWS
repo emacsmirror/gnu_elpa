@@ -1,5 +1,11 @@
 # -*- mode: org -*-
 
+* 0.1.1
+
+- Handling diary sexp time entries
+- Strip links from heading title before alerting
+
+
 * 0.1.0
 
 - Added ALERT_TIMEOUT option to customize the time before an alert is

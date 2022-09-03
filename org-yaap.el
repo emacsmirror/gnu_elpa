@@ -329,7 +329,7 @@ PARAMS are described in `org-yaap--alert'."
   (let ((persistent (plist-get params :persistent)))
     (notifications-notify
      :title (or (plist-get params :title) (org-yaap--alert-title heading))
-     :body (org-element-property :title heading)
+     :body (org-yaap--heading-title heading)
      :urgency (org-yaap--severity heading)
      :actions '("open" "Open")
      :on-action (lambda (id _key)
@@ -358,7 +358,7 @@ PARAMS are described in `org-yaap--alert'."
            "termux-notification"
            "--group" "org-yaap"
            "--title" title
-           "--content" (org-element-property :title heading)
+           "--content" (org-yaap--heading-title heading)
            (append
             (if persistent '("--ongoing"))
             (if (or persistent (plist-get params :replace))
@@ -468,6 +468,17 @@ If RENOTIFY is non-nil, send the alert again with TITLE."
 (defun org-yaap--alert-title (heading)
   "Get the alert title for HEADING."
   (or (org-element-property :ALERT_TITLE heading) org-yaap-alert-title))
+
+(defun org-yaap--heading-title (heading)
+  "Strip links from the title of HEADING."
+  (with-temp-buffer
+    (insert (org-element-property :title heading))
+    (goto-char (point-min))
+    (while (re-search-forward org-link-bracket-re nil t)
+      (let ((desc (match-string-no-properties 2)))
+        (delete-region (match-beginning 0) (match-end 0))
+        (insert desc)))
+    (buffer-string)))
 
 (defun org-yaap--overdue-interval (heading)
   "Get the overdue alert interval for HEADING, if enabled."

@@ -472,7 +472,8 @@ If RENOTIFY is non-nil, send the alert again with TITLE."
 (defun org-yaap--heading-title (heading)
   "Strip links from the title of HEADING."
   (with-temp-buffer
-    (insert (org-element-property :title heading))
+    (let ((title (org-element-property :title heading)))
+      (insert (substring-no-properties (if (listp title) (car title) title))))
     (goto-char (point-min))
     (while (re-search-forward org-link-bracket-re nil t)
       (let ((desc (match-string-no-properties 2)))

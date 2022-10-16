@@ -25,10 +25,21 @@
   :CUSTOM_ID: ignore-deadline
   :END:
 
-* Yaap test todo only
+* Yaap test todo only ignore
+  SCHEDULED: <2021-10-24 Sun 08:22>
+  :PROPERTIES:
+  :CUSTOM_ID: todo-only-ignore
+  :END:
+
+* TODO Yaap test todo only
   SCHEDULED: <2021-10-24 Sun 08:22>
   :PROPERTIES:
   :CUSTOM_ID: todo-only
+  :END:
+* Yaap test todo only include tags                                    :alert:
+  SCHEDULED: <2021-10-24 Sun 08:22>
+  :PROPERTIES:
+  :CUSTOM_ID: todo-only-tag
   :END:
 
 * DONE Yaap test include done

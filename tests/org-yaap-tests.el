@@ -51,14 +51,32 @@ headings with a deadline."
                   '(timestamp
                     (:year-start 2021 :month-start 10 :day-start 24 :hour-start 8 :minute-start 22)))))))
 
-(ert-deftest org-yaap-todo-only ()
+(ert-deftest org-yaap-todo-only-ignore ()
   "Ignore headings without a todo if `org-yaap-todo-only' is
 non-nil."
   (let ((org-yaap-todo-only t))
     (should (not (org-yaap--should-alert
-                  (org-yaap-tests-get-heading "#todo-only")
+                  (org-yaap-tests-get-heading "#todo-only-ignore")
                   '(timestamp
                     (:year-start 2021 :month-start 10 :day-start 24 :hour-start 8 :minute-start 22)))))))
+
+(ert-deftest org-yaap-todo-only ()
+  "If `org-yaap-todo-only' is non-nil, alert on todo heading."
+  (let ((org-yaap-todo-only t))
+    (should (org-yaap--should-alert
+             (org-yaap-tests-get-heading "#todo-only")
+             '(timestamp
+               (:year-start 2021 :month-start 10 :day-start 24 :hour-start 8 :minute-start 22))))))
+
+(ert-deftest org-yaap-todo-only-include-tags ()
+  "Should alert if `org-yaap-todo-only' is non-nil but
+`org-yaap-include-tags' includes the tag of the current heading."
+  (let ((org-yaap-todo-only t)
+        (org-yaap-include-tags '("alert")))
+    (should (org-yaap--should-alert
+             (org-yaap-tests-get-heading "#todo-only-tag")
+             '(timestamp
+               (:year-start 2021 :month-start 10 :day-start 24 :hour-start 8 :minute-start 22))))))
 
 (ert-deftest org-yaap-include-done ()
   "Should alert for a completed heading if

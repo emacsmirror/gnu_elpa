@@ -3,7 +3,7 @@
 ;; Copyright (C) 2021 Free Software Foundation, Inc.
 
 ;; Author: Tyler Grinn <tylergrinn@gmail.com>
-;; Version: 0.1.1
+;; Version: 0.1.2
 ;; File: org-yaap.el
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: tools

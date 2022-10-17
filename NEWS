@@ -1,5 +1,17 @@
 # -*- mode: org -*-
 
+* 0.1.2
+
+See issue #3
+
+The problem: org-yaap-todo-only required org-yaap-include-tags to
+match in order to alert for any heading, even if it was in a TODO
+state.
+
+The solution: when todo only is in effect, all TODO headings will be
+alerted regardless of org-yaap-include-tags.
+
+
 * 0.1.1
 
 - Handling diary sexp time entries

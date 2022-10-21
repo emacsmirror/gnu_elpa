@@ -1,5 +1,21 @@
 # -*- mode: org -*-
 
+* 0.2.0
+
+- Updated README
+
+Made more explicit instructions about date and time specification.
+
+- Plain time specification within headings is allowed
+
+Plain times can be useful for diary-style entries. For example:
+
+** Dentist 8:20am
+SCHEDULED: <%%(diary-cyclic 7 10 20 2022)>
+
+This will be alerted every Thursday at 8:20am.
+
+
 * 0.1.2
 
 See issue #3

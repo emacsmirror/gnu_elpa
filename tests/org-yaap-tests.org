@@ -96,3 +96,21 @@
   :PROPERTIES:
   :CUSTOM_ID: diary-alert
   :END:
+
+* Yaap test wrong day
+  SCHEDULED: <2022-09-08 Thu 15:00>
+  :PROPERTIES:
+  :CUSTOM_ID: wrong-day
+  :END:
+
+* Yaap test plain time 5:38pm
+  SCHEDULED: <2022-09-07 Wed>
+  :PROPERTIES:
+  :CUSTOM_ID: plain-time
+  :END:
+
+* Yaap test plain time diary sexp 8:49am
+  SCHEDULED: <%%(diary-cyclic 7 9 7 2022)>
+  :PROPERTIES:
+  :CUSTOM_ID: plain-diary
+  :END:

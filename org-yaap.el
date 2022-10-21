@@ -47,6 +47,7 @@
 (require 'subr-x)
 (require 'org-element)
 (require 'org-clock)
+(require 'org-agenda)
 (require 'diary-lib)
 
 ;;;; Options
@@ -280,8 +281,8 @@ Uses minute from TIMESTAMP if non-nil."
       (if (and org-yaap-include-deadline deadline) (push deadline due-dates))
       (catch 'should-alert
         (dolist (due due-dates)
-          (if (and (org-element-property :hour-start due)
-                   (org-element-property :minute-start due))
+          (org-yaap--normalize-due heading due timestamp)
+          (if (org-element-property :hour-start due)
               (let ((minutes-after (floor (/ (float-time
                                               (time-subtract (org-timestamp-to-time timestamp)
                                                              (org-timestamp-to-time due)))
@@ -289,28 +290,18 @@ Uses minute from TIMESTAMP if non-nil."
                 (if (or (member minutes-after (org-yaap--get-alerts heading))
                         (and (> minutes-after 0)
                              org-yaap-exclude-done
+                             (not (eq 'diary (org-element-property :type due)))
                              (if-let ((overdue-interval (org-yaap--overdue-interval heading)))
                                  (= 0 (% minutes-after overdue-interval)))))
                     (throw 'should-alert t)))
             (if-let ((daily-alert (org-yaap--daily-alert heading)))
-                (if (eq 'diary (org-element-property :type due))
-                    (let ((diary-sexp (and (string-match "<%%\\(([^>\n]+)\\)>"
-                                                         (org-element-property :raw-value due))
-                                           (match-string 1 (org-element-property :raw-value due)))))
-                      (and (diary-sexp-entry diary-sexp "" (list
-                                                            (org-element-property :month-start timestamp)
-                                                            (org-element-property :day-start timestamp)
-                                                            (org-element-property :year-start timestamp)))
-                           (= (car daily-alert) (org-element-property :hour-start timestamp))
-                           (= (cadr daily-alert) (org-element-property :minute-start timestamp))
-                           (throw 'should-alert t)))
-                  (and (>= (org-element-property :year-start timestamp) (org-element-property :year-start due))
-                       (>= (org-element-property :month-start timestamp) (org-element-property :month-start due))
-                       (>= (org-element-property :day-start timestamp) (org-element-property :day-start due))
-                       (= (car daily-alert) (org-element-property :hour-start timestamp))
-                       (= (cadr daily-alert) (org-element-property :minute-start timestamp))
-                       (throw 'should-alert t))))))))))
-  
+                (and (= (car daily-alert) (org-element-property :hour-start timestamp))
+                     (= (cadr daily-alert) (org-element-property :minute-start timestamp))
+                     (>= (org-element-property :year-start timestamp) (org-element-property :year-start due))
+                     (>= (org-element-property :month-start timestamp) (org-element-property :month-start due))
+                     (>= (org-element-property :day-start timestamp) (org-element-property :day-start due))
+                     (throw 'should-alert t)))))))))
+
 (defun org-yaap--alert (heading &rest params)
   "Send alert for HEADING.
 Various PARAMS can be set:
@@ -424,6 +415,38 @@ If RENOTIFY is non-nil, send the alert again with TITLE."
            (mapcar #'string-to-number (split-string overdue-alerts)))
      (if (and org-yaap-overdue-alerts (listp org-yaap-overdue-alerts))
          org-yaap-overdue-alerts))))
+
+(defun org-yaap--normalize-due (heading due ts)
+  "Normalize timestamp DUE according to HEADING and current time TS.
+
+If DUE is a diary sexp, and DUE occurs on the day of TS, set the
+month-start, day-start, and year-start properties of DUE to TS.
+
+If HEADING includes a plain timestamp, set the hour-start and
+minute-start properties of DUE accordingly."
+  (when (not (org-element-property :hour-start due))
+    (if (eq 'diary (org-element-property :type due))
+        (let ((diary-sexp (and (string-match "<%%\\(([^>\n]+)\\)>"
+                                             (org-element-property :raw-value due))
+                               (match-string 1 (org-element-property :raw-value due)))))
+          (when (diary-sexp-entry diary-sexp
+                                  ""
+                                  (list
+                                   (org-element-property :month-start ts)
+                                   (org-element-property :day-start ts)
+                                   (org-element-property :year-start ts)))
+            (org-element-put-property due :month-start
+                                      (org-element-property :month-start ts))
+            (org-element-put-property due :day-start
+                                      (org-element-property :day-start ts))
+            (org-element-put-property due :year-start
+                                      (org-element-property :year-start ts)))))
+    (when-let* ((txt (org-element-property :raw-value heading))
+                (time (and org-agenda-search-headline-for-time
+                           (string-match org-plain-time-of-day-regexp txt)
+                           (org-get-time-of-day (match-string 1 txt)))))
+      (org-element-put-property due :minute-start (% time 100))
+      (org-element-put-property due :hour-start (/ time 100)))))
 
 (defun org-yaap--clock-in ()
   "Send persistent notification for clocking in."

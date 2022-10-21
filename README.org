@@ -48,6 +48,77 @@ yet.
   only includes the date, you will be notified at 9am on the day of
   the heading. If you don't mark a heading as done, you will be
   repeatedly notified every 30 minutes after the heading was due.
+** Time & Date Specification
+   The time and date can be specified together in either a SCHEDULED
+   or DEADLINE cookie:
+
+   #+begin_src org
+     ,* Some event
+       SCHEDULED: <2022-09-08 Thu 15:00>
+     ,* Some deadline
+       DEADLINE: <2022-09-08 Thu 08:30>
+   #+end_src
+
+   If a date is given without a time, the alert will be sent according
+   to =org-yaap-daily-alert= or =ALERT_TIME= (9am by default). For
+   example:
+
+   #+begin_src org
+     ,* TODO Something due on Wednesday
+       DEADLINE: <2022-09-07 Wed>
+   #+end_src
+
+   Will be alerted once a day from Sep 7 onward until it is marked
+   =DONE=.
+
+   =SCHEDULED= and =DEADLINE= headings can also use the diary format
+   to specify which days they should be alerted:
+
+   #+begin_src org
+     ,* Diary sexp alert
+       SCHEDULED: <%%(diary-cyclic 7 9 7 2022)>
+   #+end_src
+
+   In this case the heading will be alerted every Wednesday from Sep 7
+   onward. Note that overdue alerts cannot occur for diary headings,
+   so marking an diary heading as =DONE= will prevent all future
+   alerts.
+
+   The time can also be specified plainly in the heading itself. For
+   example:
+
+   #+begin_src org
+     ,* TODO Dentist at 3pm with Dr. Gates
+       SCHEDULED: <2022-09-07 Wed>
+   #+end_src
+
+   Will be alerted at 3pm on Sep 7.
+
+   You can turn off plain style time specifications, in which case the
+   entry will be treated as a daily alert, by setting
+   =org-agenda-search-headline-for-time= to nil.
+
+   Plain style time specifications are useful for diary-style
+   headings. For a complete example, consider a workout schedule from
+   7:30am-8am everyday consisting of walking on Mondays, Wednesdays,
+   and Fridays, stretching on Tuesdays Thursdays and Saturdays, and a
+   core workout on Sundays.
+
+   #+begin_src org
+     ,* Go for a walk 7:30am-8am
+       SCHEDULED: <%%(or (diary-cyclic 7 9 5 2022) (diary-cyclic 7 9 7 2022) (diary-cyclic 7 9 9 2022)>
+
+     ,* Stretch 7:30am-8am
+       SCHEDULED: <%%(or (diary-cyclic 7 9 6 2022) (diary-cyclic 7 9 8 2022) (diary-cyclic 7 9 10 2022)>
+
+     ,* Core workout 7:30am-8am
+       SCHEDULED: <%%(diary-cyclic 7 9 4 2022)>
+   #+end_src
+
+   Every day you will be alerted at 7:30am (depending on
+   =org-yaap-alert-before= or =ALERT_BEFORE=) with the type of workout
+   to do that day.
+
 ** Options
 *** =org-yaap-daemon-idle-time=
     Default is =5= (seconds)
@@ -116,7 +187,7 @@ yet.
     #+end_src
 *** =org-yaap-daily-alert= OR =ALERT_TIME=
     Default is =9= (am)
-    
+
     If a heading's DEADLINE or SCHEDULED property does not have a time
     specified, an alert will be sent at this time. Can be set to nil
     to not see alerts for these headings, a single number which will

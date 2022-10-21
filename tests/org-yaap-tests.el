@@ -115,10 +115,16 @@ non-nil."
 (ert-deftest org-yaap-daily-alert ()
   "Should alert for a heading without time specified if the
 timestamp is exactly 9am."
-  (should (org-yaap--should-alert
-           (org-yaap-tests-get-heading "#daily-alert")
-           '(timestamp
-             (:year-start 2021 :month-start 10 :day-start 24 :hour-start 9 :minute-start 0)))))
+  (let ((heading (org-yaap-tests-get-heading "#daily-alert")))
+    (should (org-yaap--should-alert
+             heading
+             '(timestamp
+               (:year-start 2021 :month-start 10 :day-start 24 :hour-start 9 :minute-start 0))))
+    (should-not (org-yaap--should-alert
+                 heading
+                 '(timestamp
+                   (:year-start 2021 :month-start 10 :day-start 24 :hour-start 9 :minute-start 1))))))
+
 
 (ert-deftest org-yaap-custom-alert-time ()
   "Should alert at ALERT_TIME for a heading without a time
@@ -159,3 +165,36 @@ timestamp is exactly 9am."
            (org-yaap-tests-get-heading "#diary-alert")
            '(timestamp
              (:year-start 2022 :month-start 9 :day-start 2 :hour-start 9 :minute-start 0)))))
+
+(ert-deftest org-yaap-should-not-alert-on-wrong-day ()
+  "Should not alert if not the same day."
+  (should-not (org-yaap--should-alert
+               (org-yaap-tests-get-heading "#wrong-day")
+               '(timestamp
+                 (:year-start 2022 :month-start 9 :day-start 7 :hour-start 15 :minute-start 0)))))
+
+(ert-deftest org-yaap-plain-time ()
+  "Should alert at time specified plainly in heading."
+  (should (org-yaap--should-alert
+           (org-yaap-tests-get-heading "#plain-time")
+           '(timestamp
+             (:year-start 2022 :month-start 9 :day-start 7 :hour-start 17 :minute-start 38)))))
+
+(ert-deftest org-yaap-plain-diary ()
+  "Should alert at time specified plainly in heading at date specified by diary sexp."
+  (let ((heading (org-yaap-tests-get-heading "#plain-diary")))
+    (should (org-yaap--should-alert
+             heading
+             '(timestamp
+               (:year-start 2022 :month-start 9 :day-start 7 :hour-start 8 :minute-start 49))))
+    (should-not (org-yaap--should-alert
+                 heading
+                 '(timestamp
+                   (:year-start 2022 :month-start 9 :day-start 7 :hour-start 9 :minute-start 0))))))
+
+(ert-deftest org-yaap-plain-diary-no-overdue ()
+  "Should not alert overdue 30 minutes past plain diary heading."
+  (should-not (org-yaap--should-alert
+               (org-yaap-tests-get-heading "#plain-diary")
+               '(timestamp
+                 (:year-start 2022 :month-start 9 :day-start 7 :hour-start 9 :minute-start 19)))))

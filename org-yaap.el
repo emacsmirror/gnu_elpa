@@ -496,7 +496,11 @@ minute-start properties of DUE accordingly."
   "Strip links from the title of HEADING."
   (with-temp-buffer
     (let ((title (org-element-property :title heading)))
-      (insert (substring-no-properties (if (listp title) (car title) title))))
+      (if (listp title)
+          (if (stringp (car title))
+              (setq title (car title))
+            (setq title (caddar title))))
+      (insert (substring-no-properties title)))
     (goto-char (point-min))
     (while (re-search-forward org-link-bracket-re nil t)
       (let ((desc (match-string-no-properties 2)))

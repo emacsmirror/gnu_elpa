@@ -185,6 +185,24 @@ yet.
         :ALERT_BEFORE: nil
         :END:
     #+end_src
+*** =org-yaap-alert-timeout= OR =ALERT_TIMEOUT=
+    Default is =-1=
+
+    Number of milliseconds that the alerts are visible for. Default =-1= lets
+    the notification daemon decide. Can be set globally with
+    =org-yaap-alert-timeout= and can be overridden for each heading like
+    #+begin_src org
+      ,* Alert will disappear after 10 seconds
+        SCHEDULED: <2021-10-23 Sat 08:00>
+        :PROPERTIES:
+        :ALERT_TIMEOUT: 10000
+        :END:
+      ,* Alert will not automatically disappear
+        SCHEDULED: <2021-10-23 Sat 08:00>
+        :PROPERTIES:
+        :ALERT_TIMEOUT: 0
+        :END:
+    #+end_src
 *** =org-yaap-daily-alert= OR =ALERT_TIME=
     Default is =9= (am)
 

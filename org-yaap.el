@@ -4,7 +4,7 @@
 
 ;; Author: Taylor Grinn <grinntaylor@gmail.com>
 ;;         Stanislav Ochotnický <sochotnicky@gmail.com>
-;; Version: 0.2.0
+;; Version: 0.2.1
 ;; File: org-yaap.el
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: tools

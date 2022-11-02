@@ -2,7 +2,8 @@
 
 ;; Copyright (C) 2021 Free Software Foundation, Inc.
 
-;; Author: Tyler Grinn <tylergrinn@gmail.com>
+;; Author: Taylor Grinn <grinntaylor@gmail.com>
+;;         Stanislav Ochotnický <sochotnicky@gmail.com>
 ;; Version: 0.2.0
 ;; File: org-yaap.el
 ;; Package-Requires: ((emacs "27.1"))

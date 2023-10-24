@@ -1,8 +1,8 @@
 ;;; org-yaap.el --- Yet another alert package for org -*- lexical-binding: t -*-
 
-;; Copyright (C) 2021 Free Software Foundation, Inc.
+;; Copyright (C) 2021-2023 Free Software Foundation, Inc.
 
-;; Author: Taylor Grinn <grinntaylor@gmail.com>
+;; Author: Amy Grinn <grinn.amy@gmail.com>
 ;;         Stanislav Ochotnický <sochotnicky@gmail.com>
 ;; Version: 0.2.1
 ;; File: org-yaap.el

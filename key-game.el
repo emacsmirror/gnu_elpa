@@ -2,12 +2,12 @@
 
 ;; Copyright (C) 2021 Free Software Foundation, Inc.
 
-;; Author: Tyler Grinn <tylergrinn@gmail.com>
+;; Author: Amy Grinn <grinn.amy@gmail.com>
 ;; Version: 1.0.0
 ;; Package-Requires: ((emacs "25.1"))
 ;; File: key-game.el
 ;; Keywords: games
-;; URL: https://gitlab.com/tygrdev/key-game
+;; URL: https://gitlab.com/grinn.amy/key-game
 
 ;; This program is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by

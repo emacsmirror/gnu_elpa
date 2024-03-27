@@ -1,5 +1,7 @@
-* Key Game
+* (Archive) Key Game
 
+  This project has moved [[https://gitlab.com/grinn.amy/key-game][here]]
+  
   A framework to create key-based tutorial games for Emacs.
 
   [[file:demo/key-game.gif]]
@@ -215,7 +217,7 @@
     last char in the buffer, and set the fill-column to 10 locally.
 
 * Creating a package with Eldev
-  Creating a key game is easiest with [[https://github.com/doublep/eldev][Eldev]]. See the [[https://gitlab.com/tygrdev/key-game-example][key game example]]
+  Creating a key game is easiest with [[https://github.com/doublep/eldev][Eldev]]. See the [[https://gitlab.com/grinn.amy/key-game-example][key game example]]
   project for a demonstration.
 
   First, initialize a git repository and add =key-game= as a
@@ -225,7 +227,7 @@
     mkdir my-key-game
     cd my-key-game
     git init
-    git submodule add https://gitlab.com/tygrdev/key-game deps/key-game
+    git submodule add https://gitlab.com/grinn.amy/key-game deps/key-game
   #+end_src
 
   This will add =key-game= to the =deps= folder in your project. In
@@ -296,8 +298,8 @@
    game.
 
    #+begin_src emacs-lisp
-     (straight-use-package '(key-game :type git :host gitlab :repo "tygrdev/key-game"))
-     (straight-use-package '(key-game-example :type git :host gitlab :repo "tygrdev/key-game-example"))
+     (straight-use-package '(key-game :type git :host gitlab :repo "grinn.amy/key-game"))
+     (straight-use-package '(key-game-example :type git :host gitlab :repo "grinn.amy/key-game-example"))
    #+end_src
 
    See the example key game project for more details.

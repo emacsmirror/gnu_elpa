@@ -1,7 +1,5 @@
-* (Archive) Key Game
+* Key Game
 
-  This project has moved [[https://gitlab.com/grinn.amy/key-game][here]]
-  
   A framework to create key-based tutorial games for Emacs.
 
   [[file:demo/key-game.gif]]

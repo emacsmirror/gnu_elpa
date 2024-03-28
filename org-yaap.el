@@ -8,7 +8,7 @@
 ;; File: org-yaap.el
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: tools
-;; URL: https://gitlab.com/tygrdev/org-yaap
+;; URL: https://gitlab.com/grinn.amy/org-yaap
 
 ;; This program is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by

@@ -1,5 +1,7 @@
 #+TITLE: Org Yaap
 
+*This package has moved [[https://gitlab.com/grinn.amy/org-yaap.git][here]]*
+
 Yet another alert package for org.
 
 The main difference for this package is that it runs synchronously in
@@ -15,7 +17,7 @@ yet.
 
 * Installation
 
-  First, [[https://gitlab.com/tygrdev/org-yaap/-/releases][download the latest release]] (=org-yaap-x.y.z.el=)
+  First, [[https://gitlab.com/grinn.amy/org-yaap/-/releases][download the latest release]] (=org-yaap-x.y.z.el=)
 
   Then, =M-x package-install-file RET org-yaap-x.y.z.el RET=
 
@@ -25,7 +27,7 @@ yet.
 
   #+begin_src emacs-lisp
     (use-package org-yaap
-      :straight (org-yaap :type git :host gitlab :repo "tygrdev/org-yaap")
+      :straight (org-yaap :type git :host gitlab :repo "grinn.amy/org-yaap")
       :config
       (org-yaap-mode 1))
   #+end_src

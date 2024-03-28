@@ -1,7 +1,5 @@
 #+TITLE: Org Yaap
 
-*This package has moved [[https://gitlab.com/grinn.amy/org-yaap.git][here]]*
-
 Yet another alert package for org.
 
 The main difference for this package is that it runs synchronously in

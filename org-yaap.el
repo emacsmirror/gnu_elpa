@@ -142,6 +142,11 @@ heading to override this value like
   "Only alert headings in a `todo' state."
   :type 'boolean)
 
+(defcustom org-yaap-todo-keywords-only nil
+  "Only alert headings with the following `todo' keywords."
+  :type '(repeat string)
+  :group 'org-yaap)
+
 (defcustom org-yaap-exclude-done t
   "Exclude headings in a `done' state."
   :type 'boolean)
@@ -268,6 +273,10 @@ Uses minute from TIMESTAMP if non-nil."
                   (string-empty-p (org-element-property :title heading)))
              (and org-yaap-todo-only (and (not (eq 'todo todo-type))
                                           (not (seq-intersection org-yaap-include-tags tags))))
+             (and org-yaap-todo-keywords-only
+                  (not (seq-contains-p
+                        org-yaap-todo-keywords-only
+                        (substring-no-properties (org-element-property :todo-keyword heading)))))
              (and org-yaap-exclude-done (eq 'done todo-type))
              (seq-intersection org-yaap-exclude-tags tags)
              (and org-yaap-only-tags (not (seq-intersection org-yaap-only-tags tags)))))))

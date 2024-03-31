@@ -198,3 +198,14 @@ timestamp is exactly 9am."
                (org-yaap-tests-get-heading "#plain-diary")
                '(timestamp
                  (:year-start 2022 :month-start 9 :day-start 7 :hour-start 9 :minute-start 19)))))
+
+(ert-deftest org-yaap-todo-keywords ()
+  "Should alert with \"FUTURE\" in todo-keywords-only or if the latter is unset."
+  (let ((heading (org-yaap-tests-get-heading "#todo-only-keywords-tag"))
+        (timestamp '(timestamp
+                     (:year-start 2021 :month-start 10 :day-start 24 :hour-start 8 :minute-start 22))))
+    (should (org-yaap--should-alert heading timestamp))
+    (let ((org-yaap-todo-keywords-only '("TODO" "NEXT")))
+      (should-not (org-yaap--should-alert heading timestamp)))
+    (let ((org-yaap-todo-keywords-only '("TODO" "FUTURE" "NEXT")))
+      (should (org-yaap--should-alert heading timestamp)))))

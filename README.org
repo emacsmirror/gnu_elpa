@@ -271,6 +271,16 @@ yet.
 
     If non-nil, alerts will only be sent for headings with a tag in
     this list.
+*** =org-yaap-alert-keywords=
+    Default is =nil=
+
+    If non-nil, alerts will only be sent for headings with an todo keyword in this list. For instance, if the value of the variable is ='("FUTURE")=, the behaviour will be as follows:
+    #+begin_src org
+    ,* FUTURE Alert will be sent
+       SCHEDULED: <2021-10-23 Sat 08:00>
+    ,* TODO Alert will not be sent
+       SCHEDULED: <2021-10-23 Sat 08:00>
+    #+end_src
 ** As a background process
    Look at the [[file:org-yaap-script][example script]] for a demonstration of how to run
    org-yaap in a separate Emacs instance. For example, to run your

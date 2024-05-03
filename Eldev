@@ -1,3 +1,5 @@
 ; -*- mode: emacs-lisp; lexical-binding: t -*-
 
 (eldev-use-plugin 'autoloads)
+
+(defun package--get-description (pkg) (signal 'file-missing nil))

@@ -2,3 +2,4 @@
 
 (eldev-use-package-archive 'melpa)
 (eldev-use-plugin 'autoloads)
+(defun package--get-description (pkg) (signal 'file-missing nil))

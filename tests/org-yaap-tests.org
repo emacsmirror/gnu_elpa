@@ -1,4 +1,6 @@
 #+TITLE: Org Yaap tests
+#+TODO: TODO(t) NEXT(n) HOLD(h) | NO(q) DONE(d)
+#+TODO: FUTURE(f) | PASSED(p)
 
 * Yaap test alert before 0
   SCHEDULED: <2021-10-24 Sun 08:23>
@@ -40,6 +42,12 @@
   SCHEDULED: <2021-10-24 Sun 08:22>
   :PROPERTIES:
   :CUSTOM_ID: todo-only-tag
+  :END:
+
+* FUTURE Yaap test include todo keywords
+  SCHEDULED: <2021-10-24 Sun 08:22>
+  :PROPERTIES:
+  :CUSTOM_ID: todo-only-keywords-tag
   :END:
 
 * DONE Yaap test include done

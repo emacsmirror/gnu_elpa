@@ -7,11 +7,16 @@ jobs:
     runs-on: codeberg-tiny-lazy
     container: silex/emacs:30-ci
     steps:
+      - name: Checkout
+        run: |
+          git init -b main
+          git remote add origin $FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY
+          git fetch origin $FORGEJO_SHA
+          git checkout --detach $FORGEJO_SHA
       - name: Install dependencies
         run: |
           curl -fsSL https://raw.github.com/emacs-eldev/eldev/master/bin/eldev > eldev
           chmod a+x eldev
-      - uses: actions/checkout@v4
       - run: |
           ./eldev package
       - uses: actions/forgejo-release@2.11.1

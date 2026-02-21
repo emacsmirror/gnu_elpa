@@ -18,11 +18,17 @@ jobs:
         run: |
           curl -fsSL https://raw.github.com/emacs-eldev/eldev/master/bin/eldev > eldev
           chmod a+x eldev
-      - run: |
+      - name: Package
+        run: |
           ./eldev package
+      - name: Sign
+        run: |
+          cat << EOF | gpg --pinentry-mode loopback --passphrase ${{ secrets.STRAWBURSTER_PASSPHRASE }} --import
+          ${{ secrets.STRAWBURSTER_GPG_KEY }}
+          EOF
+          cd dist
+          ls | xargs -i{} gpg --pinentry-mode loopback --passphrase ${{ secrets.STRAWBURSTER_PASSPHRASE }} -ba -o {}.sig {}
       - uses: actions/forgejo-release@v2.11.1
         with:
           direction: upload
-          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
-          gpg-passphrase: ${{ secrets.GPG_PASSPHRASE }}
           release-dir: dist

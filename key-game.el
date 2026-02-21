@@ -2,12 +2,12 @@
 
 ;; Copyright (C) 2021 Free Software Foundation, Inc.
 
-;; Author: Amy Grinn <grinn.amy@gmail.com>
-;; Version: 1.0.1
+;; Author: Amy Pillow <amypillow@lavache.com>
+;; Version: 1.0.2
 ;; Package-Requires: ((emacs "25.1"))
 ;; File: key-game.el
 ;; Keywords: games
-;; URL: https://gitlab.com/grinn.amy/key-game
+;; URL: https://codeberg.org/strawburster/key-game.git
 
 ;; This program is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by

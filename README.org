@@ -225,7 +225,7 @@
     mkdir my-key-game
     cd my-key-game
     git init
-    git submodule add https://gitlab.com/grinn.amy/key-game deps/key-game
+    git submodule add https://codeberg.org/strawburster/key-game deps/key-game
   #+end_src
 
   This will add =key-game= to the =deps= folder in your project. In
@@ -296,8 +296,8 @@
    game.
 
    #+begin_src emacs-lisp
-     (straight-use-package '(key-game :type git :host gitlab :repo "grinn.amy/key-game"))
-     (straight-use-package '(key-game-example :type git :host gitlab :repo "grinn.amy/key-game-example"))
+     (straight-use-package '(key-game :type git :host codeberg :repo "strawburster/key-game"))
+     (straight-use-package '(key-game-example :type git :host codeberg :repo "strawburster/key-game-example"))
    #+end_src
 
    See the example key game project for more details.

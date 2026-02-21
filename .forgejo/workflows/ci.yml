@@ -1,0 +1,18 @@
+on:
+  push:
+    branches:
+      - main
+jobs:
+  build:
+    runs-on: codeberg-tiny-lazy
+    container: silex/emacs:30-ci
+    steps:
+      - name: Install dependencies
+        run: |
+          curl -fsSL https://raw.github.com/emacs-eldev/eldev/master/bin/eldev > eldev
+          chmod a+x eldev
+      - uses: actions/checkout@v4
+      - run: |
+          ./eldev doctor
+          ./eldev lint
+          ./eldev compile -W

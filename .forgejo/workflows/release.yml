@@ -1,0 +1,22 @@
+on:
+  push:
+    tags:
+      'v*'
+jobs:
+  release:
+    runs-on: codeberg-tiny-lazy
+    container: silex/emacs:30-ci
+    steps:
+      - name: Install dependencies
+        run: |
+          curl -fsSL https://raw.github.com/emacs-eldev/eldev/master/bin/eldev > eldev
+          chmod a+x eldev
+      - uses: actions/checkout@v4
+      - run: |
+          ./eldev package
+      - uses: actions/forgejo-release@2.11.1
+        with:
+          direction: upload
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: ${{ secrets.GPG_PASSPHRASE }}
+          release-dir: dist

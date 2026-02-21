@@ -1,7 +1,7 @@
 on:
   push:
     tags:
-      'v*'
+      - '*.*.*'
 jobs:
   release:
     runs-on: codeberg-tiny-lazy
@@ -19,7 +19,7 @@ jobs:
           chmod a+x eldev
       - run: |
           ./eldev package
-      - uses: actions/forgejo-release@2.11.1
+      - uses: actions/forgejo-release@v2.11.1
         with:
           direction: upload
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}

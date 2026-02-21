@@ -1,6 +1,6 @@
 ;;; key-game.el --- Create key-based tutorial games -*- lexical-binding: t -*-
 
-;; Copyright (C) 2021 Free Software Foundation, Inc.
+;; Copyright (C) 2021-2026 Free Software Foundation, Inc.
 
 ;; Author: Amy Pillow <amypillow@lavache.com>
 ;; Version: 1.0.2

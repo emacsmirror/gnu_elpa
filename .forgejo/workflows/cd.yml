@@ -23,11 +23,8 @@ jobs:
           ./eldev package
       - name: Sign
         run: |
-          cat << EOF | gpg --pinentry-mode loopback --passphrase ${{ secrets.STRAWBURSTER_PASSPHRASE }} --import
-          ${{ secrets.STRAWBURSTER_GPG_KEY }}
-          EOF
-          cd dist
-          ls | xargs -i{} gpg --pinentry-mode loopback --passphrase ${{ secrets.STRAWBURSTER_PASSPHRASE }} -ba -o {}.sig {}
+          echo "${{ secrets.STRAWBURSTER_GPG_KEY }}" | gpg --import
+          ls dist/* | xargs -i{} gpg -ba -o {}.sig {}
       - uses: actions/forgejo-release@v2.11.1
         with:
           direction: upload

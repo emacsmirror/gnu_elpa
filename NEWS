@@ -1,5 +1,19 @@
 # -*- mode: org -*-
 
+* 1.1.0
+
+So I guess I already released version 1.0.0 but it somehow slipped my
+mind entirely, so I am going to make another release that supersedes
+both of the last two releases, and also document the release notes
+from version 1.0.0 here:
+
+- Added new option `org-yaap-todo-keywords-only`.
+
+  If non-nil, alerts will only be sent for headings with an todo
+  keyword in this list.
+
+That's it? OK.
+
 * 0.3.0
 
 Change the todo keyword by clicking on a notification action.

@@ -7,6 +7,9 @@
 ;; Treat all file local variables as safe
 (setq enable-local-variables :all)
 
+;; Always revert buffers if changes made on disk
+(global-auto-revert-mode)
+
 ;; Require org-yaap
 (require 'org-yaap "~/.emacs.d/straight/build/org-yaap/org-yaap")
 
@@ -29,7 +32,9 @@
       org-yaap-overdue-alerts 30
       org-yaap-include-tags nil
       org-yaap-exclude-tags nil
-      org-yaap-only-tags nil)
+      org-yaap-only-tags nil
+      org-yaap-max-actions 3
+      org-yaap-save-buffer t)
 
 ;; Start daemon
 (org-yaap-mode 1)

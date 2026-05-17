@@ -1,5 +1,25 @@
 # -*- mode: org -*-
 
+* 0.3.0
+
+Change the todo keyword by clicking on a notification action.
+
+In addition, I added a recommendation to =org-yaap-script= to use
+=global-auto-revert-mode= to keep buffers in sync with the files if
+they change on disk, for using org-yaap asynchronously.
+
+New options:
+
+** =org-yaap-max-actions= (default 3)
+
+Set this to 0 to restore old behavior. This is the number of actions
+to show for each possible Org keyword a headline can be in.
+
+** =org-yaap-save-buffer= (default t)
+
+If non-nil, save the buffer after any changes are made via clicking on
+an action.
+
 * 0.2.1
 
 Updated authors, README.org

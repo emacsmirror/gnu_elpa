@@ -1,48 +1,163 @@
 ;;; org-yaap.el --- Yet another alert package for org -*- lexical-binding: t -*-
 
-;; Copyright (C) 2021-2023 Free Software Foundation, Inc.
+;; Copyright (C) 2021-2026 Free Software Foundation, Inc.
 
 ;; Author: Amy Grinn <grinn.amy@gmail.com>
 ;;         Stanislav Ochotnický <sochotnicky@gmail.com>
-;; Version: 0.2.2
+;; Version: 0.3.0
 ;; File: org-yaap.el
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: tools
-;; URL: https://gitlab.com/grinn.amy/org-yaap
+;; URL: https://codeberg.org/strawburster/org-yaap
 
-;; This program is free software; you can redistribute it and/or modify
-;; it under the terms of the GNU General Public License as published by
-;; the Free Software Foundation, either version 3 of the License, or
-;; (at your option) any later version.
+;; This program is free software; you can redistribute it and/or
+;; modify it under the terms of the GNU General Public License as
+;; published by the Free Software Foundation, either version 3 of the
+;; License, or (at your option) any later version.
 
-;; This program is distributed in the hope that it will be useful,
-;; but WITHOUT ANY WARRANTY; without even the implied warranty of
-;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-;; GNU General Public License for more details.
+;; This program is distributed in the hope that it will be useful, but
+;; WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+;; General Public License for more details.
 
 ;; You should have received a copy of the GNU General Public License
-;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+;; along with this program.  If not, see
+;; <https://www.gnu.org/licenses/>.
 
 ;;; Commentary:
 
-;; Yet another alert package for org mode.
-;; Synchronously checks all headings for alerts to send.
+;; Yet another alert package for org mode.  Synchronously checks all
+;; headings for alerts to send.
 ;;
-;; Enable it with "M-x org-yaap-mode".
+;; This package also has the ability to show a persistent notification
+;; for clocking in and out, send a notification for daily events
+;; without a specified time, and repeat notifications for old events
+;; which have not been completed yet.
 ;;
-;; Customize "org-yaap" in order to see available options.  By
-;; default, you will be notified for all scheduled headings
-;; (`org-yaap-include-scheduled') and headings with a deadline
-;; (`org-yaap-include-deadline') within your agenda files.  If a
-;; heading only includes the date, you will be notified at 9am on the
-;; day of the heading (`org-yaap-daily-alert').  If you don't mark a
-;; heading as done, you will be repeatedly notified every 30 minutes
-;; after the heading was due (`org-yaap-overdue-alerts').
+;; Enable it with "M-x org-yaap-mode" or by adding
+;;
+;;     (org-yaap-mode)
+;;
+;; To your init file.
+;;
+;; If you are using termux, to allow notification clicks to launch
+;; Emacs, add `allow-external-apps' to ~/.termux/termux.properties:
+;;
+;;     allow-external-apps = true
+;;
+;; (you may have to create the file and/or directory)
+;;
+;; Then install and configure the Termux:API addon package, and
+;; install termux-api from the pkg manager:
+;;
+;;     pkg install termux-api
+;;
+;; ***********
+;; * SUMMARY *
+;; ***********
+;;
+;; Customize the "org-yaap" group in order to see all available
+;; options.  By default, you will be notified for all scheduled
+;; headings (`org-yaap-include-scheduled') and headings with a
+;; deadline (`org-yaap-include-deadline') within your agenda files.
+;; If a heading only includes the date, you will be notified at 09:00
+;; on that date (`org-yaap-daily-alert').  If you don't mark a heading
+;; as done, you will be repeatedly notified every 30 minutes after the
+;; heading was due (`org-yaap-overdue-alerts').
+;;
+;; *******************************
+;; * DATE and TIME SPECIFICATION *
+;; *******************************
+;;
+;; The time and date can be specified together in either a `SCHEDULED'
+;; or `DEADLINE' cookie:
+;;
+;;     * Some event
+;;       SCHEDULED: <2022-09-08 Thu 15:00>
+;;     * Some deadline
+;;       DEADLINE: <2022-09-08 Thu 08:30>
+;;
+;; If a date is given without a time, the alert will be sent according
+;; to `org-yaap-daily-alert' or the "ALERT_TIME" property of a
+;; heading, which is 09:00 by default.  For example:
+;;
+;;     * TODO Something due on Wednesday
+;;       DEADLINE: <2022-09-07 Wed>
+;;
+;; Will be alerted once a day from Sep 7 onward at 9am until it is
+;; marked `DONE'.
+;;
+;; `SCHEDULED' and `DEADLINE' headings can also use the diary format
+;; to specify which days they should be alerted:
+;;
+;;    * Diary sexp alert
+;;      SCHEDULED: <%%(diary-cyclic 7 9 7 2022)>
+;;
+;; In this case the heading will be alerted every Wednesday from Sep 7
+;; onward.  Note that overdue alerts cannot occur for diary headings,
+;; so marking an diary heading as `DONE' will prevent all future
+;; alerts.
+;;
+;; The time can also be specified plainly in the heading itself.  For
+;; example:
+;;
+;;    * TODO Dentist at 3pm with Dr.  Gates
+;;      SCHEDULED: <2022-09-07 Wed>
+;;
+;; Will be alerted at 15:00 on Sep 7.
+;;
+;; You can turn off plain style time specifications, in which case the
+;; entry will be treated as a daily alert, by setting
+;; `org-agenda-search-headline-for-time' to nil.
+;;
+;; Plain style time specifications are useful for diary-style
+;; headings.  For a complete example, consider a workout schedule from
+;; 7:30am-8am everyday consisting of walking on Mondays, Wednesdays,
+;; and Fridays, stretching on Tuesdays Thursdays and Saturdays, and a
+;; core workout on Sundays.
+;;
+;;     * Go for a walk 7:30am-8am
+;;       SCHEDULED: <%%(or (diary-cyclic 7 9 5 2022) (diary-cyclic 7 9 7 2022) (diary-cyclic 7 9 9 2022)>
+;;
+;;     * Stretch 7:30am-8am
+;;       SCHEDULED: <%%(or (diary-cyclic 7 9 6 2022) (diary-cyclic 7 9 8 2022) (diary-cyclic 7 9 10 2022)>
+;;
+;;     * Core workout 7:30am-8am
+;;       SCHEDULED: <%%(diary-cyclic 7 9 4 2022)>
+;;
+;; Every day you will be alerted at 7:30am (depending on
+;; `org-yaap-alert-before' or "ALERT_BEFORE") with the type of workout
+;; to do that day.
+;;
+;; ***************************
+;; * AS a BACKGROUND PROCESS *
+;; ***************************
+;;
+;; Look at the file `org-yaap-script' for a demonstration of how to
+;; run `org-yaap' in a separate Emacs instance.  For example, to run
+;; your script as a user systemd service, create a service file at
+;; `~/.config/systemd/user/org-yaap.service':
+;;
+;;     [Unit]
+;;     Description=Org Yaap
+;;
+;;     [Service]
+;;     ExecStart=<abolute path to org-yaap script>
+;;     Restart=on-failure
+;;
+;;     [Install]
+;;     WantedBy=default.target
+;;
+;; Launch this service with the commands:
+;;
+;;     systemctl --user enable --now org-yaap
+;;
 
 ;;; Code:
 
 ;;;; Requirements
 
+(require 'org)
 (require 'notifications)
 (require 'server)
 (require 'subr-x)
@@ -165,8 +280,8 @@ sent that many minutes after the heading is due.
 Can also be set with the ALERT_OVERDUE property on the heading
 to override this value."
   :type '(choice (const :tag "Off" nil)
-                 (integer :tag "Interval")
-                 (repeat :tag "List" (integer :tag "Minutes"))))
+                 (natnum :tag "Interval")
+                 (repeat :tag "List" (natnum :tag "Minutes"))))
 
 (defcustom org-yaap-include-tags nil
   "Include headings with these tags.
@@ -191,6 +306,20 @@ List of tags to include on top of any headings in a `todo' state."
   "If non-nil, show a persistent notification while clocked in.
 Respects `org-yaap-todo-only', `org-yaap-exclude-done',
 `org-yaap-exclude-tags' and `org-yaap-only-tags'."
+  :type 'boolean)
+
+(defcustom org-yaap-max-actions 3
+  "Maximum number of additional actions to display below a notification.
+
+Each action will be mapped to a Org todo keyword that a headline can be
+changed to.
+
+The `org-done-keywords' actions are displayed first, followed by any
+other todo keywords as space allows."
+  :type 'natnum)
+
+(defcustom org-yaap-save-buffer t
+  "If non-nil, save any buffers changed by a notification action."
   :type 'boolean)
 
 ;;;; Variables
@@ -259,8 +388,8 @@ Uses minute from TIMESTAMP if non-nil."
   (org-map-entries
    (lambda ()
      (let ((heading (org-element-at-point)))
-       (if (org-yaap--should-alert heading timestamp)
-           (org-yaap--alert heading :marker (point-marker)))))
+       (when (org-yaap--should-alert heading timestamp)
+         (org-yaap--alert heading :marker (point-marker)))))
    nil 'agenda))
 
 ;;;; Utility expressions
@@ -332,19 +461,45 @@ PARAMS are described in `org-yaap--alert'."
      :title (or (plist-get params :title) (org-yaap--alert-title heading))
      :body (org-yaap--heading-title heading)
      :urgency (org-yaap--severity heading)
-     :actions '("open" "Open")
-     :on-action (lambda (id _key)
+     :actions `("default" "Open"
+                ,@(when-let* ((state (org-get-todo-state))
+                              ((member state org-not-done-keywords)))
+                    (mapcan
+                     (lambda (key)
+                       (list key (concat "Mark " key)))
+                     (seq-take
+                      (append org-done-keywords
+                              (remove state org-not-done-keywords))
+                      org-yaap-max-actions))))
+     :on-action (lambda (id key)
                   (notifications-close-notification id)
-                  (when-let* ((marker (plist-get params :marker))
-                              (buffer (marker-buffer marker)))
-                    (when (or (and (buffer-live-p buffer) (switch-to-buffer buffer))
-                              (and (buffer-file-name buffer) (find-file (buffer-file-name buffer))))
-                      (goto-char (marker-position marker))
-                      (org-reveal)))
-                  (if persistent
-                      (run-with-timer
-                       0 nil
-                       (lambda () (apply #'org-yaap--alert-dbus heading params)))))
+                  (if-let*
+                      ((marker (plist-get params :marker))
+                       (buffer (marker-buffer marker))
+                       ((or (and (buffer-live-p buffer)
+                                 (switch-to-buffer buffer))
+                            (and (buffer-file-name buffer)
+                                 (find-file (buffer-file-name buffer))))))
+                      (progn
+                        (goto-char (marker-position marker))
+                        (org-reveal)
+                        (when (member key org-todo-keywords-1)
+                          (org-todo key)
+                          (when org-yaap-save-buffer
+                            (save-buffer)))
+                        (when (or (and
+                                   (member key org-not-done-keywords)
+                                   (or (null org-yaap-todo-keywords-only)
+                                       (member key org-yaap-todo-keywords-only)))
+                                  persistent)
+                          (run-with-timer
+                           0 nil
+                           (lambda () (apply #'org-yaap--alert-dbus heading params)))))
+                    (notifications-notify
+                     :title "Org yaap - Error!"
+                     :body (concat "Could not open the heading: "
+                                   (org-yaap--heading-title heading))
+                     :urgency 'critical)))
      :timeout (if persistent 0 (org-yaap--timeout heading))
      :replaces-id (if (or persistent (plist-get params :replace))
                       org-yaap-persistent-alert-id))))
@@ -352,60 +507,93 @@ PARAMS are described in `org-yaap--alert'."
 (defun org-yaap--alert-termux (heading &rest params)
   "Use the `termux-notification' command to send an alert for HEADING.
 PARAMS are described in `org-yaap--alert'."
-  (let ((persistent (plist-get params :persistent))
-        (title (or (plist-get params :title)
-                   (org-yaap--alert-title heading))))
+  (let* ((persistent (plist-get params :persistent))
+         (id (number-to-string
+              (if (or persistent (plist-get params :replace))
+                  org-yaap-persistent-alert-id
+                (random (ash 1 31))))))
     (apply #'start-process "termux-notification" nil
            "termux-notification"
            "--group" "org-yaap"
-           "--title" title
+           "--title" (or (plist-get params :title)
+                         (org-yaap--alert-title heading))
            "--content" (org-yaap--heading-title heading)
            (append
             (if persistent '("--ongoing"))
-            (if (or persistent (plist-get params :replace))
-                (list "--id" (number-to-string org-yaap-persistent-alert-id)))
-            (if-let ((priority (org-yaap--severity heading)))
-                (cond
-                 ((string= priority "critical") '("--priority" "max"))
-                 ((string= priority "normal") '("--priority" "default"))
-                 ((string= priority "low") '("--priority" "low"))
-                 (t '("--priority" "high"))))
-            (if-let* ((marker (plist-get params :marker))
-                      (file (buffer-file-name (marker-buffer marker)))
-                      (pos (marker-position marker)))
-                (list "--action"
-                      (concat "am startservice "
-                              "-a com.termux.RUN_COMMAND "
-                              "-e com.termux.RUN_COMMAND_PATH "
-                              (if (server-running-p)
-                                  (executable-find "emacsclient")
-                                (expand-file-name invocation-name invocation-directory))
-                              " --esa com.termux.RUN_COMMAND_ARGUMENTS "
-                              (if (server-running-p)
-                                  (concat (if (> (length (frame-list)) 1)
-                                              "--no-wait,"
-                                            "--tty,")
-                                          "--socket-name," (expand-file-name "server" server-socket-dir) ","))
-                              "--eval,'(org-yaap--termux-open \"" file "\" " (number-to-string pos) (if persistent " t " " nil ") "\"" title "\")'"
-                              " com.termux/.app.RunCommandService")))))))
+            (list "--id" id)
+            (when-let ((priority (org-yaap--severity heading)))
+              (cond
+               ((string= priority "critical") '("--priority" "max"))
+               ((string= priority "normal") '("--priority" "default"))
+               ((string= priority "low") '("--priority" "low"))
+               (t '("--priority" "high"))))
+            (when-let*
+                ((marker (plist-get params :marker))
+                 (file (buffer-file-name (marker-buffer marker)))
+                 (pos (marker-position marker))
+                 (termux-action
+                  `(lambda (&optional key)
+                     (concat
+                      ,(concat
+                        "am startservice "
+                        "-a com.termux.RUN_COMMAND "
+                        "-e com.termux.RUN_COMMAND_PATH "
+                        (if (server-running-p)
+                            (executable-find "emacsclient")
+                          (expand-file-name invocation-name invocation-directory))
+                        " --esa com.termux.RUN_COMMAND_ARGUMENTS "
+                        (when (server-running-p)
+                          (concat (if (> (length (frame-list)) 1)
+                                      "--no-wait,"
+                                    "--tty,")
+                                  "--socket-name," (expand-file-name "server" server-socket-dir) ","))
+                        "--eval,'(org-yaap--termux-notification-click "
+                        id
+                        " \"" file "\" "
+                        (number-to-string pos))
+                      (if (member key org-todo-keywords-1)
+                          (concat " \"" key "\"")
+                        " nil")
+                      ,(if persistent " t" " nil")
+                      ")' com.termux/.app.RunCommandService"))))
+              `("--action" ,(funcall termux-action)
+                ,@(let ((i 0))
+                    (mapcan
+                     (lambda (key)
+                       (cl-incf i)
+                       (list (format "--button%d" i) (concat "Mark " key)
+                             (format "--button%d-action" i)
+                             (funcall termux-action key)))
+                     (when-let* ((state (org-element-property :todo-keyword heading))
+                                 ((member state org-not-done-keywords)))
+                       (seq-take
+                        (append
+                         org-done-keywords
+                         (remove state org-not-done-keywords))
+                        (max 3 org-yaap-max-actions)))))))))))
 
-(defun org-yaap--termux-open (file pos &optional renotify title)
-  "Open FILE at POS and expand context.
-If RENOTIFY is non-nil, send the alert again with TITLE."
+(defun org-yaap--termux-notification-click (id file pos keyword renotify)
+  "Respond to notification ID click.
+
+Open FILE at POS.  If KEYWORD is an org todo keyword, mark the heading
+as KEYWORD.  If in a `done' state, or if RENOTIFY is nil, remove the
+notification."
   (find-file file)
   (goto-char pos)
-  (org-reveal)
-  (when renotify
-    (let ((heading (org-element-at-point))
-          (marker (point-marker)))
-      (run-with-timer
-       1 nil
-       (lambda ()
-         (org-yaap--alert-termux
-          heading
-          :marker marker
-          :persistent t
-          :title title))))))
+  (if (not (member keyword org-todo-keywords-1))
+      (org-reveal)
+    (org-todo keyword)
+    (when org-yaap-save-buffer
+      (save-buffer))
+    (when (> (length (frame-list)) 1)
+      (delete-frame)))
+  (when (and (not renotify)
+             (or (member keyword org-done-keywords)
+                 (and org-yaap-todo-keywords-only
+                      (not (member keyword org-yaap-todo-keywords-only)))))
+    (call-process "termux-notification-remove"
+                  nil nil nil
+                  (number-to-string id))))
 
 (defun org-yaap--get-alerts (heading)
   "Get all alerts relative to the due time for HEADING."

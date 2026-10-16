@@ -105,6 +105,22 @@ Install MuPDF using Homebrew,
 
 Find more information [[https://codeberg.org/monadicsheep/emureader/issues/142#issuecomment-8854941][here]].
 
+** Windows
+Install the needed files in a working MSYS2 environment.  Open a
+=UCRT64= shell and insert:
+#+begin_src shell
+  pacman -S --needed base-devel   \
+  mingw-w64-ucrt-x86_64-toolchain \
+  mingw-w64-ucrt-x86_64-git       \
+  mingw-w64-ucrt-x86_64-libmupdf
+#+end_src
+
+Note that the MSYS2 project doesn't provide =libmupdf= for the
+=MINGW64= environment.  Hence, your Emacs must be built for the
+=UCRT64= environment as well.
+
+Now proceed with the steps described in [[* GNU/Linux][GNU/Linux]] section.
+
 ** Manual
 *** User lisp directory (recommended)
 1. Clone the repository into ~~/.emacs.d/user-lisp/~,

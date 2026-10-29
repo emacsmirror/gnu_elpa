@@ -215,7 +215,7 @@
     last char in the buffer, and set the fill-column to 10 locally.
 
 * Creating a package with Eldev
-  Creating a key game is easiest with [[https://github.com/doublep/eldev][Eldev]]. See the [[https://gitlab.com/grinn.amy/key-game-example][key game example]]
+  Creating a key game is easiest with [[https://github.com/doublep/eldev][Eldev]]. See the [[https://codeberg.org/strawburster/key-game-example][key game example]]
   project for a demonstration.
 
   First, initialize a git repository and add =key-game= as a
@@ -239,13 +239,13 @@
   the =--recursive= flag:
 
   #+begin_src sh
-    git clone --recursive https://gitlab.com/my-org/my-key-game.git
+    git clone --recursive https://codeberg.org/my-org/my-key-game.git
   #+end_src
 
   Or set up modules after cloning:
 
   #+begin_src sh
-    git clone https://gitlab.com/my-org/my-key-game.git
+    git clone https://codeberg.org/my-org/my-key-game.git
     cd my-key-game
     git submodule update --init --recursive
   #+end_src

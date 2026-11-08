@@ -400,10 +400,10 @@ Temporarily widens and inhibits messages to avoid cluttering the echo area."
         (advice-remove 'write-region
                        #'preview-auto--silent-write-region)))))
 
-(defun preview-auto--update-editing-region (&optional bound-begin bound-end)
-  "Update preview of environment being edited.
-When BOUND-BEGIN and BOUND-END are non-nil, preview only when the
-environment begins at or after BOUND-BEGIN, and search for its end before
+(defun preview-auto--editing-region (&optional bound-begin bound-end)
+  "Return bounds of the environment being edited, if previewable.
+When BOUND-BEGIN and BOUND-END are non-nil, consider only environments
+beginning at or after BOUND-BEGIN, and search for their end before
 BOUND-END."
   (when (texmathp)
     (let ((why (car texmathp-why))
@@ -435,7 +435,7 @@ BOUND-END."
                          (string-match
                           "[\n\r]" (buffer-substring-no-properties begin end)))
                   (preview-auto--debug-log "Previewing editing region")
-                  (preview-auto-preview-region begin end))))))))))
+                  (cons begin end))))))))))
 
 (defun preview-auto--normalize-bounds (bounds)
   "Return BOUNDS as a list of normalized buffer ranges.
@@ -545,45 +545,46 @@ when that function is non-nil."
                          (- (car best) (point))))
               (setq best region))))))))
 
-(defun preview-auto--preview-something ()
-  "Run `preview-region' on an appropriate region.
-Identify top level math environments near the window.  Find a contiguous
-group of regions at which there are no active or inactive previews at
-point.  Call `preview-region' on the smallest region that contains this
-group."
-  (unless (or (get-buffer-process (TeX-process-buffer-name (TeX-region-file)))
-              (get-buffer-process (TeX-process-buffer-name (TeX-master-file))))
+(defun preview-auto-region ()
+  "Return the next region near point to preview, or nil.
+Prefer the complete environment at point when `preview-protect-point'
+is non-nil.  Otherwise choose the closest contiguous group of eligible
+math environments within the configured search bounds.  Return its
+bounds as (BEGIN . END), without starting a preview process."
+  (save-excursion
     (setq preview-auto--rules (preview-auto--generate-rules))
     (setq preview-auto--begin-re
           (regexp-opt (mapcar #'car preview-auto--rules) t))
     (let ((ranges (preview-auto--base-ranges)))
-      (setq preview-auto--keepalive t)
-      (cond
-       ((and
-         preview-protect-point
-         (when-let* ((point-range (preview-auto--range-containing-point ranges)))
-           (preview-auto--update-editing-region (car point-range)
-                                                (cdr point-range)))))
-       ((let ((region-above (preview-auto--last-valid-region-in-ranges
-                             ranges))
-              (region-below (preview-auto--first-valid-region-in-ranges
-                             ranges)))
-          (when (or region-above region-below)
-            (let* ((should-preview-above
-                    (or (not region-below)
-                        (and region-above region-below
-                             (<= (- (point) (cdr region-above))
-                                 (- (car region-below) (point))))))
-                   (region (if should-preview-above region-above region-below)))
-              (preview-auto--debug-log
-               (concat "Previewing "
-                       (if should-preview-above "above" "below")
-                       (when (and region-above region-below)
-                         "(closer)")))
-              (prog1 t
-                (preview-auto-preview-region (car region) (cdr region)))))))
-       (t
-        (setq preview-auto--keepalive nil))))))
+      (or
+       (and preview-protect-point
+            (when-let* ((point-range (preview-auto--range-containing-point ranges)))
+              (preview-auto--editing-region (car point-range)
+                                           (cdr point-range))))
+       (let ((region-above (preview-auto--last-valid-region-in-ranges ranges))
+             (region-below (preview-auto--first-valid-region-in-ranges ranges)))
+         (when (or region-above region-below)
+           (let* ((should-preview-above
+                   (or (not region-below)
+                       (and region-above region-below
+                            (<= (- (point) (cdr region-above))
+                                (- (car region-below) (point))))))
+                  (region (if should-preview-above region-above region-below)))
+             (preview-auto--debug-log
+              (concat "Previewing "
+                      (if should-preview-above "above" "below")
+                      (when (and region-above region-below)
+                        "(closer)")))
+             region)))))))
+
+(defun preview-auto--preview-something ()
+  "Preview the next eligible region, unless a TeX process is running."
+  (unless (or (get-buffer-process (TeX-process-buffer-name (TeX-region-file)))
+              (get-buffer-process (TeX-process-buffer-name (TeX-master-file))))
+    (setq preview-auto--keepalive t)
+    (if-let* ((region (preview-auto-region)))
+        (preview-auto-preview-region (car region) (cdr region))
+      (setq preview-auto--keepalive nil))))
 
 (defvar preview-auto-mode)
 
@@ -638,6 +639,24 @@ cancel the preview, so that the preview is not misplaced."
 
 (defvar preview-auto-mode)
 
+(defun preview-auto-prepare-buffer ()
+  "Set up preview hooks and missing TeX settings in the current buffer.
+This also supports buffers whose major mode is not a TeX mode."
+  (unless TeX-header-end
+    (setq TeX-header-end LaTeX-header-end))
+  (unless TeX-trailer-start
+    (setq TeX-trailer-start LaTeX-trailer-start))
+  (unless comment-start-skip ; for texmathp
+    (setq comment-start-skip
+          (concat "\\(\\(^\\|[^\\\n]\\)\\("
+                  (regexp-quote TeX-esc)
+                  (regexp-quote TeX-esc)
+                  "\\)*\\)\\(%+[ \t]*\\)")))
+  (unless (memq #'preview-mark-point pre-command-hook)
+    (add-hook 'pre-command-hook #'preview-mark-point nil t))
+  (unless (memq #'preview-move-point post-command-hook)
+    (add-hook 'post-command-hook #'preview-move-point nil t)))
+
 ;;;###autoload
 (define-minor-mode preview-auto-mode
   "Minor mode for running LaTeX preview on a timer."
@@ -650,20 +669,7 @@ cancel the preview, so that the preview is not misplaced."
                  (file-exists-p TeX-master)))
       (setq preview-auto-mode nil)
       (user-error "Not in a LaTeX buffer, and TeX-master not set to a file"))
-    (unless TeX-header-end
-      (setq TeX-header-end LaTeX-header-end))
-    (unless TeX-trailer-start
-      (setq TeX-trailer-start LaTeX-trailer-start))
-    (unless comment-start-skip ; for texmathp
-      (setq comment-start-skip
-            (concat "\\(\\(^\\|[^\\\n]\\)\\("
-                    (regexp-quote TeX-esc)
-                    (regexp-quote TeX-esc)
-                    "\\)*\\)\\(%+[ \t]*\\)")))
-    (unless (memq #'preview-mark-point pre-command-hook)
-      (add-hook 'pre-command-hook #'preview-mark-point nil t))
-    (unless (memq #'preview-move-point post-command-hook)
-      (add-hook 'post-command-hook #'preview-move-point nil t))
+    (preview-auto-prepare-buffer)
     (add-hook 'after-change-functions #'preview-auto--after-change nil t)
     (add-hook 'post-command-hook #'preview-auto--post-command nil t)
     (when preview-auto--timer

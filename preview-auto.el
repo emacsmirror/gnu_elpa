@@ -390,10 +390,11 @@ Temporarily widens and inhibits messages to avoid cluttering the echo area."
           (save-silently t))
       (advice-add 'write-region :around #'preview-auto--silent-write-region)
       (unwind-protect
-          ;; If we are working in a file buffer that is not a tex file,
-          ;; then we want preview-region to operate in "non-file" mode,
-          ;; where it passes "<none>" to TeX-region-create.
-          (if (eq TeX-master t)
+          ;; If we are working in a buffer that is not in a TeX mode
+          ;; (say Org, even when it visits a file), then we want
+          ;; preview-region to operate in "non-file" mode, where it
+          ;; passes "<none>" to TeX-region-create.
+          (if (derived-mode-p 'tex-mode)
               (preview-region beg end)
             (let ((buffer-file-name nil))
               (preview-region beg end)))

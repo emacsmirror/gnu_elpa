@@ -3,7 +3,7 @@
 ;; Copyright (C) 2021-2026 Free Software Foundation, Inc.
 
 ;; Author: Amy Pillow <amypillow@lavache.com>
-;; Version: 1.1.1
+;; Version: 1.1.2
 ;; Package-Requires: ((emacs "25.1") (compat "29"))
 ;; File: key-game.el
 ;; Keywords: games
@@ -101,7 +101,7 @@ answer."))
 (cl-defstruct key-game-level
   "A representation of a level in the key game."
   (name nil :type symbol :documentation
-          "The function symbol used to play this level.")
+        "The function symbol used to play this level.")
   (description "" :type string :documentation
                "Description of the current level")
   (random nil :type boolean :documentation
@@ -128,7 +128,7 @@ score."))
   (title "" :type string :documentation
          "Title of the key game.")
   (message "" :type string :documentation
-               "The message displayed before the main menu.")
+           "The message displayed before the main menu.")
   (prefix "C-c" :type string :documentation
           "Keymap prefix for key-game commands")
   (max-attempts 3 :type number :documentation
@@ -138,7 +138,7 @@ score."))
   (failure-message "Not quite." :type string :documentation
                    "Message to display at the bottom after failing a frame.")
   (first-level nil :type key-game-level :documentation
-          "First level of the game."))
+               "First level of the game."))
 
 (cl-defstruct key-game-state
   "Dynamic properties of a key-game."
@@ -187,21 +187,22 @@ completness."))
 
 ;;;; Font lock
 
-(eval-and-compile
-  (defun key-game-font-lock-keywords (bound)
-    "Syntax highlighting within level definitions for `key-game's.
+;;;###autoload
+(defun key-game-font-lock-keywords (bound)
+  "Syntax highlighting within level definitions for `key-game's.
 
-yBOUND is the limit of the search for keywords."
-    (when (re-search-forward "\\_<\\(?:frame\\|intro\\)\\_>" bound t)
-      (let ((data (match-data))
-            (container (ignore-errors
-                         (save-excursion (up-list -2) (forward-char)
-                                         (intern (thing-at-point 'symbol))))))
-        (when (and container (function-get container 'key-game))
-          (set-match-data data)
-          t))))
+BOUND is the limit of the search for keywords."
+  (when (re-search-forward "\\_<\\(?:frame\\|intro\\)\\_>" bound t)
+    (let ((data (match-data))
+          (container (ignore-errors
+                       (save-excursion (up-list -2) (forward-char)
+                                       (intern (thing-at-point 'symbol))))))
+      (when (and container (function-get container 'key-game))
+        (set-match-data data)
+        t))))
 
-  (font-lock-add-keywords 'emacs-lisp-mode '(key-game-font-lock-keywords)))
+;;;###autoload
+(font-lock-add-keywords 'emacs-lisp-mode '(key-game-font-lock-keywords))
 
 ;;;; Header line:
 
@@ -214,7 +215,7 @@ yBOUND is the limit of the search for keywords."
         (lambda (attempts) (if (> attempts 1) "x" "."))
         (reverse (mapcar 'cdr (if (eq frame key-game--level-complete-frame)
                                   attempts
-                                  (cdr attempts)))))
+                                (cdr attempts)))))
        (let ((latest (cdar attempts)))
          (cond
           ((memq frame (list (key-game-level-intro level)
@@ -378,8 +379,8 @@ yBOUND is the limit of the search for keywords."
         name
       (intern (format "%s-mode" name)))))
 
-(cl-defmacro key-game (name doc-string &key
-                            title message
+(cl-defmacro key-game (name doc-string
+                            &key title message
                             (prefix "C-c")
                             mode setup
                             (max-attempts 3)
@@ -416,26 +417,29 @@ levels to the game.
 
 Evaluating a `key-game' form will clear all levels from the game."
   (declare (indent 1) (doc-string 2) (autoload-macro expand))
-  (let ((make-level (intern (format "%s-level" name)))
-        (state (intern (format "%s-state" name)))
+  (let ((state (intern (format "%s-state" name)))
         (game (make-key-game :title title :prefix prefix
                              :message message :max-attempts max-attempts
                              :success-message success-message
-                             :failure-message failure-message)))
-    (function-put make-level 'key-game t) ; Used for `font-lock-mode'
+                             :failure-message failure-message))
+        (make-level (intern (format "%s-level" name)))
+        (last-level (gensym)))
+    (set last-level nil)
     `(prog1
          (defun ,name ()
            ,doc-string
            (interactive)
            (key-game-menu ',name))
+       (function-put ',make-level 'key-game t) ; Used for `font-lock-mode'
+       :autoload-end
        (defconst ,name ,game
          ,(concat "Definition of " title "."))
        (defvar ,state ,(make-key-game-state)
          ,(concat "The current state of " title "."))
-       (let (last-level)
-         (cl-defmacro ,make-level
-             (name doc-string &rest frames &key next random mode setup &allow-other-keys)
-           ,(concat "Create a new level for `" (symbol-name name) "' named NAME.
+       (cl-defmacro ,make-level (name doc-string &rest frames
+                                      &key next random mode setup
+                                      &allow-other-keys)
+         ,(concat "Create a new level for `" (symbol-name name) "' named NAME.
 
 DOC-STRING will be used to create the menu entry.
 
@@ -458,42 +462,44 @@ The rest of the arguments FRAMES should be either `intro' or
 for available options.  One `intro' can be specified and will
 always be displayed first.  Each `frame' specified will be
 displayed in the order they are defined unless RANDOM is non-nil.")
-           (declare (indent 1) (doc-string 2) (autoload-macro expand))
-           (dolist (k '(:next :random :mode :setup))
-             (cl-remf frames k))
-           (setq mode (or (key-game--get-major-mode mode) ;; level spec
-                          ',(key-game--get-major-mode mode) ;; game spec
-                          'fundamental-mode))
-           (unless setup (setq setup ',setup))
-           (let* ((level-cmd (intern (format "%s-%s" ',name name)))
-                  (level (make-key-game-level :description doc-string
-                                              :name level-cmd
-                                              :random random
-                                              :setup setup
-                                              :default-mode mode)))
-             (if last-level
-                 (setf (key-game-level-next last-level) level)
-               (setf (key-game-first-level ,game) level))
-             (setf last-level level
-                   (key-game-level-frames level)
-                   (reverse (mapcan
-                             (lambda (f)
-                               (let ((type (pop f))
-                                     (frame (apply 'key-game-frame f)))
-                                 (pcase type
-                                   ('intro
-                                    (setf (key-game-level-intro level) frame)
-                                    nil)
-                                   ('frame (list frame))
-                                   (_ (user-error (format
-                                                   "Only `frame' or `intro' forms are allowed inside %s"
-                                                   ,make-level))))))
-                             frames)))
-             `(defun ,level-cmd ()
-                ,doc-string
-                (interactive)
-                (key-game--clear-buffer ',',name ',mode)
-                (key-game-start-level ,level))))))))
+         (declare (indent 1) (doc-string 2))
+         (ignore next)
+         (dolist (k '(:next :random :mode :setup))
+           (cl-remf frames k))
+         (setq mode (or (key-game--get-major-mode mode) ;; level spec
+                        ',(key-game--get-major-mode mode) ;; game spec
+                        'fundamental-mode))
+         (unless setup (setq setup ',setup))
+         (let* ((level-cmd (intern (format "%s-%s" ',name name)))
+                (level (make-key-game-level :description doc-string
+                                            :name level-cmd
+                                            :random random
+                                            :setup setup
+                                            :default-mode mode)))
+           (if ,last-level
+               (setf (key-game-level-next ,last-level) level)
+             (setf (key-game-first-level ,game) level))
+           (setf ,last-level level
+                 (key-game-level-frames level)
+                 (reverse (mapcan
+                           (lambda (f)
+                             (let ((type (pop f))
+                                   (frame (apply 'key-game-frame f)))
+                               (pcase type
+                                 ('intro
+                                  (setf (key-game-level-intro level) frame)
+                                  nil)
+                                 ('frame (list frame))
+                                 (_ (user-error (format
+                                                 "Only `frame' or `intro' forms are allowed inside %s"
+                                                 ',make-level))))))
+                           frames)))
+           `(defun ,level-cmd ()
+              ,doc-string
+              (interactive)
+              (key-game--clear-buffer ',',name ',mode)
+              (key-game-start-level ,level)))))))
+
 
 (cl-defun key-game-frame (&rest init
                                 &key mode commands keys condition

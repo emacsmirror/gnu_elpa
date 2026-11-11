@@ -1,5 +1,4 @@
 ; -*- mode: emacs-lisp; lexical-binding: t -*-
 
+(eldev-use-package-archive 'gnu-elpa)
 (eldev-use-plugin 'autoloads)
-
-(defun package--get-description (pkg) (signal 'file-missing nil))

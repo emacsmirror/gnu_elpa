@@ -1,5 +1,52 @@
 # -*- mode: org -*-
 
+* 1.1.0
+
+- New implementation, could be some bugs still
+  - No local variables
+
+    All game state is stored in a global variable <name>-state for
+    each defined key-game. This allows multiple defined games to be
+    played at once without overwriting each other's state.
+
+  - Structs instead of classes
+
+    Structs are lighter weight and make more sense for this use case.
+
+- =key-game-restart= was renamed to =key-game-start-level=
+
+  It now allows a =level= parameter to start any level.
+
+- Added three new options to key-game: =:success-message=,
+  =:failure-message=, and =:max-attempts=
+
+  Override the success and failure messages after each frame, or the
+  number of attempts on each frame before showing the answer.
+
+- Added two new options to levels: =:mode= and =:setup=
+
+  They each override the same options in =key-game= for a specific
+  level.
+
+- Added three new options to frames: =:success-message=,
+  =:failure-message=, and =:hints=
+
+  The messages override the default success and failure messages after
+  a frame, while =:hints= allows frames to supply their own hints, and
+  fallback to showing the answer if desired.
+
+- Score tracking
+
+  For the duration of a session, the most recent score and the high
+  score achieved on each level is saved and displayed in the main
+  menu.
+
+- Resume
+
+  After suspending to the main menu with =C-c C-a=, you will see an
+  option to resume the same level at the same frame you were on with
+  =C-c C-c=.
+
 * 0.1.0
 
 - Removed defunct :init keyword from key-game macro

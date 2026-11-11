@@ -13,6 +13,10 @@
 
     Structs are lighter weight and make more sense for this use case.
 
+- =:next= no longer needs to be specified for each level
+
+  Levels will be added to the menu in the order they are evaluated.
+
 - =key-game-restart= was renamed to =key-game-start-level=
 
   It now allows a =level= parameter to start any level.

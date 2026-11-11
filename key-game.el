@@ -3,7 +3,7 @@
 ;; Copyright (C) 2021-2026 Free Software Foundation, Inc.
 
 ;; Author: Amy Pillow <amypillow@lavache.com>
-;; Version: 1.1.0
+;; Version: 1.1.1
 ;; Package-Requires: ((emacs "25.1") (compat "29"))
 ;; File: key-game.el
 ;; Keywords: games
@@ -379,8 +379,12 @@ yBOUND is the limit of the search for keywords."
       (intern (format "%s-mode" name)))))
 
 (cl-defmacro key-game (name doc-string &key
-                            title message prefix mode setup max-attempts
-                            success-message failure-message)
+                            title message
+                            (prefix "C-c")
+                            mode setup
+                            (max-attempts 3)
+                            (success-message "Great job!")
+                            (failure-message "Not quite."))
   "Create a new key game named NAME.
 
 DOC-STRING is a string description of the game.
@@ -411,13 +415,13 @@ the key game.  Additionally, it defines a macro NAME-level to add
 levels to the game.
 
 Evaluating a `key-game' form will clear all levels from the game."
-  (declare (indent 1) (doc-string 2))
+  (declare (indent 1) (doc-string 2) (autoload-macro expand))
   (let ((make-level (intern (format "%s-level" name)))
         (state (intern (format "%s-state" name)))
-        (game (make-key-game :title title :prefix (or prefix "C-c")
-                             :message message :max-attempts (or max-attempts 3)
-                             :success-message (or success-message "Great job!")
-                             :failure-message (or failure-message "Not quite."))))
+        (game (make-key-game :title title :prefix prefix
+                             :message message :max-attempts max-attempts
+                             :success-message success-message
+                             :failure-message failure-message)))
     (function-put make-level 'key-game t) ; Used for `font-lock-mode'
     `(prog1
          (defun ,name ()
@@ -454,7 +458,7 @@ The rest of the arguments FRAMES should be either `intro' or
 for available options.  One `intro' can be specified and will
 always be displayed first.  Each `frame' specified will be
 displayed in the order they are defined unless RANDOM is non-nil.")
-           (declare (indent 1) (doc-string 2))
+           (declare (indent 1) (doc-string 2) (autoload-macro expand))
            (dolist (k '(:next :random :mode :setup))
              (cl-remf frames k))
            (setq mode (or (key-game--get-major-mode mode) ;; level spec

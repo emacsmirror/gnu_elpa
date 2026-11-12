@@ -3,7 +3,7 @@
 ;; Copyright (C) 2021-2026 Free Software Foundation, Inc.
 
 ;; Author: Amy Pillow <amypillow@lavache.com>
-;; Version: 1.1.3
+;; Version: 1.1.4
 ;; Package-Requires: ((emacs "25.1") (compat "29"))
 ;; File: key-game.el
 ;; Keywords: games
@@ -152,7 +152,7 @@ score."))
                  "Whether the current frame was cleared successfully.")
   (attempts nil :type list :documentation
             "A list of `(frame . attempts)' representing attempts for each frame.")
-  (overlay nil :type overlay :documentation
+  (overlay nil :documentation
            "Overlay to hold the success/failure message.")
   (suspended nil :type boolean :documentation
              "Whether the main menu was accessed in the middle of a frame.")
@@ -267,12 +267,14 @@ BOUND is the limit of the search for keywords."
        (suspended
         (when frame
           (setf suspended nil)
-          (key-game--draw-frame)))
+          (key-game--draw-frame)
+          (key-game--neutral)))
        ((eq frame key-game--level-complete-frame)
-        (if-let* ((next (key-game-level-next level)))
-            (funcall (key-game-level-name next))
+        (let ((next (key-game-level-next level)))
           (key-game--clear-state (key-game-state))
-          (key-game-menu)))
+          (if next
+              (funcall (key-game-level-name next))
+            (key-game-menu))))
        ((or (not frame-complete) (not frame-cleared))
         (setf frame-complete nil)
         (key-game--draw-frame))
@@ -447,7 +449,7 @@ Evaluating a `key-game' form will clear all levels from the game."
          ,(concat "Definition of " title "."))
        (defconst ,state ,(make-key-game-state)
          ,(concat "The current state of " title "."))
-       (let ((last-level (gensym)))
+       (let ((last-level (gensym ,(symbol-name name))))
          (cl-defmacro ,make-level (name doc-string &rest frames
                                         &key next random mode setup
                                         &allow-other-keys)

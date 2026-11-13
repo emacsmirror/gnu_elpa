@@ -117,8 +117,6 @@ if defined, will be ignored.")
          "The intro frame for this level.")
   (frames nil :type list :documentation
           "List of frames for the current level.")
-  (next nil :type symbol :documentation
-        "The next level.")
   (score nil :type cons :documentation
          "A pair of numbers representing the last successful score and the high
 score."))
@@ -137,8 +135,8 @@ score."))
                    "Message to display at the bottom after completing a frame.")
   (failure-message "Not quite." :type string :documentation
                    "Message to display at the bottom after failing a frame.")
-  (first-level nil :type key-game-level :documentation
-               "First level of the game."))
+  (levels nil :type key-game-level :documentation
+          "Levels of the game."))
 
 (cl-defstruct key-game-state
   "Dynamic properties of a key-game."
@@ -187,10 +185,11 @@ completness."))
   (make-key-game-frame
    :mode 'fundamental
    :read-only t
-   :init '(with-slots (description next) (key-game-state-level (key-game-state))
-            (insert "\n\nCongratulations!\n\nYou've completed " description
+   :init '(let ((level (key-game-state-level (key-game-state))))
+            (insert "\n\nCongratulations!\n\nYou've completed "
+                    (key-game-level-description level)
                     (substitute-command-keys "\n\nPress \\[key-game-continue] to "))
-            (if next
+            (if (key-game--next-level level)
                 (insert "continue to the next level.")
               (insert "return to the main menu"))
             (insert (substitute-command-keys "\n\nPress \\[key-game-start-level] to restart this level.")
@@ -270,7 +269,7 @@ BOUND is the limit of the search for keywords."
           (key-game--draw-frame)
           (key-game--neutral)))
        ((eq frame key-game--level-complete-frame)
-        (let ((next (key-game-level-next level)))
+        (let ((next (key-game--next-level level)))
           (key-game--clear-state (key-game-state))
           (if next
               (funcall (key-game-level-name next))
@@ -294,7 +293,7 @@ BOUND is the limit of the search for keywords."
   (key-game--clear-buffer game)
   (with-slots (suspended frame) (key-game-state (or game key-game))
     (setf suspended t)
-    (with-slots (title prefix message first-level)
+    (with-slots (title prefix message levels)
         (if game (symbol-value game)
           (symbol-value key-game))
       (let ((inhibit-read-only t))
@@ -304,18 +303,16 @@ BOUND is the limit of the search for keywords."
           (newline 2)
           (insert (substitute-command-keys
                    "Press \\[key-game-continue] to continue your saved game.")))
-        (let ((level first-level))
-          (while level
-            (with-slots (description next name score frames) level
-              (newline 2)
-              (insert-button description 'action
-                             `(lambda (_btn) (,name)))
-              (when score
-                (newline)
-                (insert (format "High score: %d%% (latest: %d%%)"
-                                (/ (* 100 (cdr score)) (length frames))
-                                (/ (* 100 (car score)) (length frames)))))
-              (setq level (key-game-level-next level)))))
+        (dolist (level (reverse levels))
+          (with-slots (description name score frames) level
+            (newline 2)
+            (insert-button description 'action
+                           `(lambda (_btn) (,name)))
+            (when score
+              (newline)
+              (insert (format "High score: %d%% (latest: %d%%)"
+                              (/ (* 100 (cdr score)) (length frames))
+                              (/ (* 100 (car score)) (length frames)))))))
         (newline 2)
         (insert (substitute-command-keys
                  "At any time, press \\[key-game-start-level] to restart the current level"))
@@ -449,11 +446,10 @@ Evaluating a `key-game' form will clear all levels from the game."
          ,(concat "Definition of " title "."))
        (defconst ,state ,(make-key-game-state)
          ,(concat "The current state of " title "."))
-       (let ((last-level (gensym ,(symbol-name name))))
-         (cl-defmacro ,make-level (name doc-string &rest frames
-                                        &key next random mode setup
-                                        &allow-other-keys)
-           ,(concat "Create a new level for `" (symbol-name name) "' named NAME.
+       (cl-defmacro ,make-level (name doc-string &rest frames
+                                      &key next random mode setup
+                                      &allow-other-keys)
+         ,(concat "Create a new level for `" (symbol-name name) "' named NAME.
 
 DOC-STRING will be used to create the menu entry.
 
@@ -475,46 +471,41 @@ The rest of the arguments FRAMES should be either `intro' or
 for available options.  One `intro' can be specified and will
 always be displayed first.  Each `frame' specified will be
 displayed in the order they are defined unless RANDOM is non-nil.")
-           (declare (indent 1) (doc-string 2) (autoload-macro expand))
-           (ignore next)
-           (dolist (k '(:next :random :mode :setup))
-             (cl-remf frames k))
-           (setq mode (or (key-game--get-major-mode mode) ;; level spec
-                          ',(key-game--get-major-mode mode) ;; game spec
-                          'fundamental-mode))
-           (unless setup (setq setup ',setup))
-           (let* ((level-cmd (intern (format "%s-%s" ',name name)))
-                  (level (make-key-game-level :description doc-string
-                                              :name level-cmd
-                                              :random random
-                                              :setup setup
-                                              :default-mode mode)))
-             (setf (key-game-level-frames level)
-                   (reverse (mapcan
-                             (lambda (f)
-                               (let ((type (pop f))
-                                     (frame (apply 'key-game-frame f)))
-                                 (pcase type
-                                   ('intro
-                                    (setf (key-game-level-intro level) frame)
-                                    nil)
-                                   ('frame (list frame))
-                                   (_ (user-error (format
-                                                   "Only `frame' or `intro' forms are allowed inside %s"
-                                                   ',make-level))))))
-                             frames)))
-             `(prog1
-                  (defun ,level-cmd ()
-                    ,doc-string
-                    (interactive)
-                    (key-game--clear-buffer ',',name ',mode)
-                    (key-game-start-level ,level))
-                :autoload-end
-                (if (bound-and-true-p ,last-level)
-                    (setf (key-game-level-next ,last-level) ,level)
-                  (setf (key-game-first-level ,',name) ,level))
-                (setq ,last-level ,level))))))))
-
+         (declare (indent 1) (doc-string 2) (autoload-macro expand))
+         (ignore next)
+         (dolist (k '(:next :random :mode :setup))
+           (cl-remf frames k))
+         (setq mode (or (key-game--get-major-mode mode) ;; level spec
+                        ',(key-game--get-major-mode mode) ;; game spec
+                        'fundamental-mode))
+         (unless setup (setq setup ',setup))
+         (let* ((level-sym (intern (format "%s-%s" ',name name)))
+                (level (make-key-game-level
+                        :description doc-string
+                        :name level-sym
+                        :random random
+                        :setup setup
+                        :default-mode mode
+                        :intro (when-let* ((frame (seq-find
+                                                   (lambda (f)
+                                                     (eq 'intro (car f)))
+                                                   frames)))
+                                 (apply 'key-game-frame (cdr frame)))
+                        :frames (reverse
+                                 (mapcan
+                                  (lambda (f)
+                                    (when (eq 'frame (car f))
+                                      (list (apply 'key-game-frame (cdr f)))))
+                                  frames)))))
+           `(prog1
+                (defun ,level-sym ()
+                  ,doc-string
+                  (interactive)
+                  (key-game--clear-buffer ',',name ',mode)
+                  (key-game-start-level ,level-sym))
+              :autoload-end
+              (push (setq ,level-sym ,level)
+                    (key-game-levels ,',name))))))))
 
 (cl-defun key-game-frame (&rest init
                                 &key mode commands keys condition
@@ -658,6 +649,11 @@ Or a challenge frame might look like this:
             (setcar score latest))
         (when (> latest 0)
           (setf score (cons latest latest)))))))
+
+(defun key-game--next-level (level)
+  "Get the next level in the key game after LEVEL, if it exists."
+  (cadr (memq level (reverse (key-game-levels
+                              (symbol-value key-game))))))
 
 (defun key-game--next-frame (frames attempts &optional random)
   "Get the next frame in FRAMES based based on previous ATTEMPTS.

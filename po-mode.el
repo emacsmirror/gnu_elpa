@@ -40,13 +40,6 @@
 ;;   (setq auto-mode-alist (cons '("\\.po\\'\\|\\.po\\." . po-mode)
 ;;                               auto-mode-alist))
 ;;
-;; To use the right coding system automatically under Emacs 20 or newer,
-;; also add:
-;;
-;;   (autoload 'po-find-file-coding-system "po-compat")
-;;   (modify-coding-system-alist 'file "\\.po\\'\\|\\.po\\."
-;;                               'po-find-file-coding-system)
-;;
 ;; You may also adjust some variables, below, by defining them in your
 ;; '.emacs' file, either directly or through command 'M-x customize'.
 
@@ -882,11 +875,6 @@ M-S  Ignore path          M-A  Ignore PO file      *M-L  Ignore lexicon
 ;;                               ("^\"\\|\"$" nil keyword))))
 
 ;;; Mode activation.
-
-;; Emacs 21.2 comes with po-find-file-coding-system. We give preference
-;; to the version shipped with Emacs.
-(if (not (fboundp 'po-find-file-coding-system))
-  (require 'po-compat))
 
 (defvar po-mode-map
   ;; Use (make-keymap) because (make-sparse-keymap) does not work on Demacs.
@@ -3361,7 +3349,6 @@ strings remain."
               (kill-buffer (current-buffer)))))))
 
 ;;;###autoload (add-to-list 'auto-mode-alist '("\\.po[tx]?\\'\\|\\.po\\." . po-mode))
-;;;###autoload (modify-coding-system-alist 'file "\\.po[tx]?\\'\\|\\.po\\." 'po-find-file-coding-system)
 
 (provide 'po-mode)
 

@@ -331,24 +331,6 @@ The string @emph{PO} appears in the mode line for any buffer for
 which PO mode is active.  Many PO files may be active at once in a
 single Emacs session.
 
-If you are using Emacs version 20 or newer, and have already installed
-the appropriate international fonts on your system, you may also tell
-Emacs how to determine automatically the coding system of every PO file.
-This will often (but not always) cause the necessary fonts to be loaded
-and used for displaying the translations on your Emacs screen.  For this
-to happen, add the lines:
-
-@example
-(modify-coding-system-alist 'file "\\.po\\'\\|\\.po\\."
-                            'po-find-file-coding-system)
-(autoload 'po-find-file-coding-system "po-mode")
-@end example
-
-@noindent
-to your @file{.emacs} file.  If, with this, you still see boxes instead
-of international characters, try a different font set (via Shift Mouse
-button 1).
-
 @node Main PO Commands
 @subsection Main PO mode Commands
 

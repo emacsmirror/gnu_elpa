@@ -28,6 +28,9 @@
 
 ;;; Code:
 
+;; The support for viewing PO files is already in Emacs itself, file
+;; emacs/lisp/textmodes/po.el.
+
 ;; For editing PO files.
 
 (autoload 'po-mode "po-mode"
@@ -41,14 +44,3 @@ all reachable through 'M-x customize', in group 'Emacs.Editing.I18n.Po'."
   t)
 (setq auto-mode-alist
       (cons '("\\.po\\'\\|\\.po\\." . po-mode) auto-mode-alist))
-
-;; For viewing PO and POT files.
-
-;; To use the right coding system automatically.
-(unless (fboundp 'po-find-file-coding-system)
-  (autoload 'po-find-file-coding-system "po-compat"
-    "\
-Return a Mule (DECODING . ENCODING) pair, according to PO file charset.
-Called through file-coding-system-alist, before the file is visited for real."))
-(modify-coding-system-alist 'file "\\.po[t]?\\'\\|\\.po\\."
-                            'po-find-file-coding-system)

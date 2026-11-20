@@ -1,366 +1,188 @@
 * Key Game
 
-  A framework to create key-based tutorial games for Emacs.
+A framework to create key-based tutorial games for Emacs.
 
-  [[file:demo/key-game.gif]]
+[[file:demo/key-game.gif]]
 
 ** key-game
-   Use the macro =key-game= to create a new game.
+Use the macro =key-game= to create a new game.
 
-   #+begin_src emacs-lisp
-     (key-game my-game
-       "A game to demonstrate `key-game'."
-       :title "My Game"
-       :message "Welcome to my game.")
-   #+end_src
+#+begin_src emacs-lisp
+  ;;;###autoload
+  (key-game my-game
+    "A game to demonstrate `key-game'."
+    :title "My Game"
+    :message "Welcome to my game.")
+#+end_src
 
-   This will create an interactive function named =my-game= which will
-   switch the current buffer to the =*My Game*= buffer and show the
-   main menu for your game.
-
-*** :title
-    A string to be placed in the center of the =header-line=. This is
-    a required parameter.
-
-*** :message
-    A string to insert before the main menu.
-
-*** :setup
-    An s-expression which will be called upon entering the game. This
-    can be useful to set up minor modes and local variables necessary
-    to play your game.
-
-*** :prefix
-
-    A key sequence string which will be the prefix key for the
-    =key-game-command-map=. Default is =C-c=.
-
-*** :mode
-
-    Set the default major mode. The major mode can be overridden by
-    each frame by passing in the =:mode= keyword. If not specified,
-    =fundamental-mode= will be used. Appending "-mode" is optional.
+This will create an interactive function named =my-game= which will
+switch the current buffer to the =*My Game*= buffer and show the main
+menu for your game.
 
 ** NAME-level
 
-   Each level must be defined by using the =NAME-level= macro, where
-   NAME is the name of the key game. The documentation string for
-   each level will be used to insert navigation buttons in the main
-   menu.
+Each level must be defined by using the =NAME-level= macro, where NAME
+is the name of the key game. The documentation string for each level
+will be used to insert navigation buttons in the main menu.
 
-   #+begin_src emacs-lisp
-     (my-game-level level-1
-       "Level 1: Intro"
-       :random t
-       :next level-2)
-   #+end_src
+#+begin_src emacs-lisp
+  (my-game-level level-1
+    "Level 1: Intro"
+    :random t)
+#+end_src
 
-   This will create a level named =level-1=. Within a level, you can
-   define an intro and frames. When entering this level, the =intro=
-   (optional) will be displayed first, then it will call the rest of
-   the frames in the order they are defined (unless =:random= is
-   non-nil). Finally the game will show a "level completed" frame
-   which will either direct players to the next level if it exists or
-   back to the main menu.
-
-*** :next
-    The name of the next level to continue to after completing this
-    one.
-
-*** :random
-    If non-nil, display all frames in a random order.
-
+This will create a level named =level-1=. Within a level, you can
+define an intro and frames. When entering this level, the =intro=
+(optional) will be displayed first, then it will call the rest of the
+frames in the order they are defined (unless =:random= is
+non-nil). Finally the game will show a "level completed" frame which
+will either direct players to the next level if it exists or back to
+the main menu.
 
 ** Intro and frames
 
-   Each frame, and the intro if specified, must be defined within the
-   level by the macros =frame= and =intro=. Both macros define the
-   same options.
-
-   Here is an example introduction frame:
-
-   #+begin_src emacs-lisp
-     (intro
-       :read-only t
-       "\n\nThis is my game.")
-   #+end_src
-
-   For challenge frames, specify either a list of commands or key
-   sequences. In order to figure out what those sequences are, you can
-   use the functions =key-game--get-keys= or =key-game--get-commands=
-   to get the latest keypresses or commands entered, respectively. You
-   can also use the lossage =C-h l= to see the latest keys and
-   commands entered.
-
-   #+begin_src emacs-lisp
-     (frame
-       :read-only t
-       :keys ("M-f")
-       "\n\nPress M-f.")
-   #+end_src
-
-   #+begin_src emacs-lisp
-     (frame
-       :read-only t
-       :commands (next-line)
-       "\n\nNavigate to the next line.")
-   #+end_src
-
-   In addition to commands or key sequences, you can also specify a
-   =:condition=, which is an s-expression which will be evaluated
-   after the commands or keys are satisfied.
-
-   The intro and frames must be defined within the scope of the level:
-
-   #+begin_src emacs-lisp
-     (my-game-level level-1
-       "Level 1: Intro"
-       :random t
-       :next level-2
-
-       (intro
-        :read-only t
-        "\n\nMy intro message.")
-
-       (frame
-        :commands (forward-sexp)
-        "\n\nGo forward one sexp"))
-   #+end_src
-
-*** :commands
-
-    A list of commands which must be pressed by the player in order to
-    complete this frame.
-
-    Each element can be an atom, which will be compared directly with
-    the player's command, or a list beginning with =or=, in which case
-    check if the player's command is a a member of the list.
-
-    For example:
-
-    #+begin_src emacs-lisp
-      :commands ((or next-line previous-line) backward-word)
-    #+end_src
-
-    Will allow the player to enter the =next-line= or =previous-line=
-    commands and then finally =backward-word= in order to complete the
-    frame.
-
-*** :keys
-
-    A list of key sequences which must be pressed by the player in
-    order to complete this frame.
-
-    Each element can be an atom, which will be compared directly with
-    the player's key, or a list beginning with =or=, in which case
-    check if the player's key is a a member of the list.
-
-    For example:
-
-    #+begin_src emacs-lisp
-      :keys ("h" (or "o" "i"))
-    #+end_src
-
-    Will allow the player to press =h= followed by either =o= or =i=
-    in order to complete this frame.
-
-*** :condition
-
-    An s-expression which will be evaluated after either =:keys= or
-    =:commands= are satisfied. If it returns =t=, the frame is
-    considered complete, otherwise it is considered failed.
-
-    For example:
-
-    #+begin_src emacs-lisp
-      :condition (= (point) 134)
-    #+end_src
-
-    Will check whether the cursor ends up at position 134 after the
-    =:commands= or =:keys= are satisfied.
-
-*** :read-only
-
-    Whether or not to activate read-only-mode.
-
-*** :mode
-
-    Set the major mode for this frame. This overrides the default
-    major mode for the game, if defined, =fundamental-mode=
-    otherwise. Appending =-mode= to this parameter is optional.
-
-*** :no-stats
-
-    Disable showing statistics for this frame in the =header-line=.
-
-
-*** ...init
-
-    The rest of the arguments will be evaluated with a blank buffer
-    when entering this frame or intro. If the first expression is a
-    string, insert it into the beginning of the buffer, replacing
-    command names with key sequences via =substitute-command-keys=.
-
-    For example:
-
-    #+begin_src emacs-lisp
-      (frame
-       :commands (fill-paragraph)
-       "\n\nFill this paragraph"
-       (goto-char (point-max))
-       (setq-local fill-column 10))
-    #+end_src
-
-    Will insert the string at the beginning of the buffer, jump to the
-    last char in the buffer, and set the fill-column to 10 locally.
-
-* Creating a package with Eldev
-  Creating a key game is easiest with [[https://github.com/doublep/eldev][Eldev]]. See the [[https://codeberg.org/strawburster/key-game-example][key game example]]
-  project for a demonstration.
-
-  First, initialize a git repository and add =key-game= as a
-  submodule:
-
-  #+begin_src sh
-    mkdir my-key-game
-    cd my-key-game
-    git init
-    git submodule add https://codeberg.org/strawburster/key-game deps/key-game
-  #+end_src
-
-  This will add =key-game= to the =deps= folder in your project. In
-  order to update =key-game=, use:
-
-  #+begin_src sh
-    git submodule foreach git pull
-  #+end_src
-
-  In the README, instruct other developers to clone the project using
-  the =--recursive= flag:
-
-  #+begin_src sh
-    git clone --recursive https://codeberg.org/my-org/my-key-game.git
-  #+end_src
-
-  Or set up modules after cloning:
-
-  #+begin_src sh
-    git clone https://codeberg.org/my-org/my-key-game.git
-    cd my-key-game
-    git submodule update --init --recursive
-  #+end_src
-
-** Setting up Eldev
-   From the project directory, run
-
-   #+begin_src sh
-     eldev init
-   #+end_src
-
-   This will create an =Eldev= file in your project root. Modify this
-   file to include the =key-game= dependency when compiling, and
-   also include the =autoloads= Eldev plugin:
-
-   #+begin_src emacs-lisp
-     ; -*- mode: emacs-lisp; lexical-binding: t -*-
-
-     (eldev-use-plugin 'autoloads)
-
-     (eldev-use-local-dependency "deps/key-game")
-
-     (setq eldev-standard-excludes '(".*" "deps/" "*-autoloads.el"))
-   #+end_src
-
-** Autoloading
-   For the main entry point into your game (the =key-game= macro
-   call), put a custom =autoload= cookie:
-
-   #+begin_src emacs-lisp
-     ;;;###autoload
-     (autoload 'my-key-game "my-key-game"
-       "My very own key game."
-       t 'macro)
-
-     (key-game my-key-game
-       "My very own key game."
-       :title "My Key Game"
-       :message "Welcome to my key game!")
-   #+end_src
-
-   See the function documentation for =autoload= for available
-   options.
-
-** User installation instructions
-
-   In your README, instruct players to install both =key-game= and your
-   game.
-
-   #+begin_src emacs-lisp
-     (straight-use-package '(key-game :type git :host codeberg :repo "strawburster/key-game"))
-     (straight-use-package '(key-game-example :type git :host codeberg :repo "strawburster/key-game-example"))
-   #+end_src
-
-   See the example key game project for more details.
-
+Each frame, and the intro if specified, must be defined within the
+level by the macros =frame= and =intro=. Both macros define the same
+options.
+
+Here is an example introduction frame:
+
+#+begin_src emacs-lisp
+  (intro
+    :read-only t
+    "\n\nThis is my game.")
+#+end_src
+
+For challenge frames, specify either a list of commands or key
+sequences. In order to figure out what those sequences are, you can
+use the functions =key-game--get-keys= or =key-game--get-commands= to
+get the latest keypresses or commands entered, respectively. You can
+also use the lossage =C-h l= to see the latest keys and commands
+entered.
+
+#+begin_src emacs-lisp
+  (frame
+    :read-only t
+    :keys ("M-f")
+    "\n\nPress M-f.")
+#+end_src
+
+#+begin_src emacs-lisp
+  (frame
+    :read-only t
+    :commands (next-line)
+    "\n\nNavigate to the next line.")
+#+end_src
+
+In addition to commands or key sequences, you can also specify a
+=:condition=, which is an s-expression which will be evaluated after
+the commands or keys are satisfied.
+
+Both intros and frames must be defined within the scope of the level:
+
+#+begin_src emacs-lisp
+  (my-game-level level-1
+    "Level 1: Intro"
+    :random t
+
+    (intro
+     :read-only t
+     "\n\nMy intro message.")
+
+    (frame
+     :commands (forward-sexp)
+     "\n\nGo forward one sexp"))
+#+end_src
+
+After any frame option keywords, the rest of the arguments will be
+evaluated with a blank buffer when entering this frame or intro. If
+the first expression is a string, it will be inserted at the beginning
+of the buffer, replacing command names with key sequences via
+=substitute-command-keys=.
+
+For example:
+
+#+begin_src emacs-lisp
+  (frame
+   :commands (fill-paragraph)
+   "\n\nFill this paragraph"
+   (goto-char (point-max))
+   (setq-local fill-column 10))
+#+end_src
+
+Will insert the string at the beginning of the buffer, jump to the
+last char in the buffer, and set the fill-column to 10 locally.
 
 * Breaking changes
+
 ** 0.0.1 -> 1.0.0+
-   This is a significant major change to =key-game=.
+
+This is a significant major change to =key-game=.
+
 *** =key-game= macro
-    Levels no longer need to be specified. Creating a level registers
-    it with the =key-game= automatically.
+
+Levels no longer need to be specified. Creating a level registers it
+with the =key-game= automatically.
+
 *** =key-game-level= macro
-    Removed. Use =NAME-level=, where NAME is the name of the
-    =key-game=. =NAME-level= now displays frames in the order they
-    are defined. In order to restore the old default behavior, set
-    the =:random= keyword argument.
+
+Removed. Use =NAME-level=, where NAME is the name of the
+=key-game=. =NAME-level= now displays frames in the order they are
+defined. In order to restore the old default behavior, set the
+=:random= keyword argument.
+
 *** =key-game-frame= macro
-    Removed. Use the =intro= and =frame= macros defined within the
-    scope of a =NAME-level= macro.
+
+Removed. Use the =intro= and =frame= macros defined within the scope
+of a =NAME-level= macro.
+
 *** Example migration
-    The new syntax is more compact and less verbose. Namespacing is
-    done automatically. Frames and intros are now anonymous. If the
-    first non-keyword argument to a frame or intro is a string, it is
-    inserted into the buffer.
 
-    Old:
-    #+begin_src emacs-lisp
-      (key-game example
-        "Example key game."
-        :title "Example Key Game"
-        example-level-1)
+The new syntax is more compact and less verbose. Namespacing is done
+automatically. Frames and intros are now anonymous. If the first
+non-keyword argument to a frame or intro is a string, it is inserted
+into the buffer.
 
-      (key-game-level example-level-1
-        "Level 1"
-        :intro example-level-1-intro
-        example-level-1-frame-1)
+Old:
 
-      (key-game-frame example-level-1-intro
-        :read-only t
-        (save-excursion
-          (insert "\n\nExample intro.")))
+#+begin_src emacs-lisp
+  (key-game example
+    "Example key game."
+    :title "Example Key Game"
+    example-level-1)
 
-      (key-game-frame example-level-1-frame-1
-        :read-only t
-        :keys ("o")
-        (save-excursion
-          (insert "\n\nType `o'")))
-    #+end_src
+  (key-game-level example-level-1
+    "Level 1"
+    :intro example-level-1-intro
+    example-level-1-frame-1)
 
-    New:
-    #+begin_src emacs-lisp
-      (key-game example
-        "Example key game."
-        :title "Example Key Game")
+  (key-game-frame example-level-1-intro
+    :read-only t
+    (save-excursion
+      (insert "\n\nExample intro.")))
 
-      (example-level level-1
-        "Level 1"
-        :random t
-        (intro
-         :read-only t
-         "\n\nExample intro.")
-        (frame
-         :read-only t
-         :keys ("o")
-         "\n\nType `o'"))
-    #+end_src
+  (key-game-frame example-level-1-frame-1
+    :read-only t
+    :keys ("o")
+    (save-excursion
+      (insert "\n\nType `o'")))
+#+end_src
+
+New:
+
+#+begin_src emacs-lisp
+  (key-game example
+    "Example key game."
+    :title "Example Key Game")
+
+  (example-level level-1
+    "Level 1"
+    :random t
+    (intro
+     :read-only t
+     "\n\nExample intro.")
+    (frame
+     :read-only t
+     :keys ("o")
+     "\n\nType `o'"))
+#+end_src

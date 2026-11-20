@@ -2,6 +2,19 @@
 
 * 1.1.5
 
+- Allow mix of commands and key descriptions with =:sequence=
+
+  Specifying =:sequence= for a key-game frame allows any mix of
+  commands or key descriptions for testing a user. =:commands= and
+  =:keys= are now aliases for =:sequence= and will eventually be
+  removed.
+
+- Added =key-game-capture= command for key-game developers
+
+  This command will ask for a number of commands to read =n=, then
+  after =n= commands are input, will print the list of the latest =n=
+  commands in the current buffer.
+
 - Added ability to launch a key-game level by using a prefix argument
 
   Calling a key game with a numeric prefix argument will enter that

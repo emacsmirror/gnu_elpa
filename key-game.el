@@ -77,10 +77,8 @@
             "Whether to show stats in the header-line")
   (mode nil :type symbol :documentation
         "Override default major mode for the key-game in this level.")
-  (commands nil :type list :documentation
-            "A list of commands a user must enter.")
-  (keys nil :type list :documentation
-        "A list of keys a user must enter.")
+  (sequence nil :type list :documentation
+            "A list of commands or keys a user must enter.")
   (condition nil :documentation
              "A condition that must return t after the commands or keys for this frame
 are satisfied.")
@@ -382,6 +380,20 @@ BOUND is the limit of the search for keywords."
     (remove-hook 'post-command-hook 'key-game--post-command-function t)
     (setq header-line-format nil)))
 
+;; Helper commands
+
+(defun key-game-capture (n)
+  "Capture the latest N events and display them."
+  (interactive "Nn: ")
+  (add-hook
+   'post-command-hook
+   (let ((i -1))
+     (defun key-game--capture-hook ()
+       (when (= (cl-incf i) n)
+         (remove-hook 'post-command-hook 'key-game--capture-hook t)
+         (pp (key-game--lossage n)))))
+   t))
+
 ;;;; Macros
 
 (defun key-game--get-major-mode (name)
@@ -527,7 +539,7 @@ displayed in the order they are defined unless RANDOM is non-nil.")
                     (key-game-levels ,',name))))))))
 
 (cl-defun key-game-frame (&rest init
-                                &key mode commands keys condition
+                                &key mode sequence commands keys condition
                                 read-only no-stats hints
                                 success-message failure-message
                                 &allow-other-keys)
@@ -537,34 +549,25 @@ MODE is the major mode for this frame, overriding the game's
 default mode if it is set.  Appending \"-mode\" to this is
 optional.
 
-Either COMMANDS or KEYS can be specified for the frame.
-Otherwise, a continue message will be displayed immediately.
+A SEQUENCE can be specified for the frame.  Otherwise, a continue
+message will be displayed immediately.  COMMANDS or KEYS are deprecated
+aliases for SEQUENCE.
 
-COMMANDS are a list of command symbols or lists which should be
-entered by the player in the order they are defined.  If it is a
-list, the first symbol should be `or' and the rest of the list
-are all valid commands for the player to enter.  For example:
+SEQUENCE is a list of command symbols or key strings which should be
+entered by the player in the order they are defined.  If a member is
+itself a list, the first symbol should be `or' and the rest of the list
+are all valid commands or keys for the player to enter.  For example:
 
-:commands (next-line (or backward-word backward-sexp))
+`:sequence' (\"a\" \"b\" \"c\"
+           `next-line' (or `backward-word' `backward-sexp'))
 
-Will allow the user to navigate to the next line and either
-backward a single word or backward a single s-expression in order
-to complete this frame.
+Means the user should type \"abc\", navigate to the next line, and then
+either move backward a single word or backward a single s-expression in
+order to complete this frame.
 
-KEYS are a list of strings or lists which should be entered by
-the player in the order they are defined.  If it is a list, the
-first symbol should be `or' and the rest of the list are all
-valid keys for the player to enter.  For example:
-
-:keys ((or \"a\" \"b\") \"c\")
-
-Will allow the user to type either `a' or `b' then finally `c' to
-complete this frame.
-
-CONDITION is an s-expression which will be evaluated after
-COMMANDS or KEYS are satisfied.  If it returns a non-nil value,
-the frame is considered complete, otherwise it is considered
-failed.
+CONDITION is an s-expression which will be evaluated after SEQUENCE is
+satisfied.  If it returns a non-nil value, the frame is considered
+complete, otherwise it is considered failed.
 
 If READ-ONLY is non-nil, the buffer will be placed in
 `read-only-mode'.
@@ -596,8 +599,8 @@ Or a challenge frame might look like this:
  :keys (\"o\")
  \"Type the letter `o': \"
  (goto-char (point-max)))"
-  (dolist (k '(:mode :commands :keys :condition :read-only :no-stats
-                     :hints :success-message :failure-message))
+  (dolist (k '(:mode :sequence :commands :keys :condition :read-only
+                     :no-stats :hints :success-message :failure-message))
     (cl-remf init k))
   (setq mode (key-game--get-major-mode mode))
   (if (stringp (car init))
@@ -606,8 +609,7 @@ Or a challenge frame might look like this:
             init))
   (make-key-game-frame
    :no-stats no-stats
-   :keys keys
-   :commands commands
+   :sequence (or sequence keys commands)
    :condition condition
    :init (cons 'progn init)
    :read-only read-only
@@ -625,9 +627,9 @@ Or a challenge frame might look like this:
                            skip-command level)
         (key-game-state)
       (unless (or suspended (not frame) frame-complete)
-        (with-slots (commands keys) frame
+        (with-slots (sequence) frame
           (cond
-           ((not (or commands keys))
+           ((not sequence)
             (setf frame-complete t
                   frame-cleared t)
             (unless (eq frame key-game--level-complete-frame)
@@ -702,7 +704,7 @@ If RANDOM is non-nil, choose randomly from unattempted frames."
   (with-slots (level frame skip-command)
       (key-game-state)
     (with-slots (default-mode setup) level
-      (with-slots (mode read-only init commands keys) frame
+      (with-slots (mode read-only init) frame
         (key-game--clear-buffer
          (or (key-game--get-major-mode mode) default-mode))
         (unless read-only (read-only-mode -1))
@@ -711,34 +713,18 @@ If RANDOM is non-nil, choose randomly from unattempted frames."
           (eval setup t)
           (eval init t))))))
 
-(defun key-game--get-keys (n)
-  "Get N latest keys."
-  (mapcar
-   #'key-description
-   (seq-subseq
-    (seq-reduce
-     (lambda (keys e)
-       (if (listp e)
-           (if (atom (cdr e))
-               (push nil keys))
-         (if (> (length keys) 0)
-             (push e (car keys))))
-       keys)
-     (reverse (recent-keys t))
-     nil)
-    (- n))))
-
-(defun key-game--get-commands (n)
-  "Get N latest commands."
-  (seq-subseq
-   (seq-reduce
-    (lambda (commands e)
-      (if (and (listp e) (atom (cdr e)))
-          (push (cdr e) commands))
-      commands)
-    (reverse (recent-keys t))
-    nil)
-   (- n)))
+(defun key-game--lossage (n)
+  "Get the N latest keys and commands."
+  (let ((lossage (seq-into (reverse (recent-keys t)) 'list))
+        result)
+    (while-let (((<= (length result) n))
+                (test (pop lossage)))
+      (if (atom test)
+          (push test (caar result))
+        (when (caar result)
+          (setf (caar result) (key-description (caar result))))
+        (push (cons nil (cdr test)) result)))
+    (cdr result)))
 
 (defun key-game--eq (test correct)
   "Check if TEST list is equal to specification CORRECT.
@@ -747,15 +733,19 @@ CORRECT is a list equal in length to TEST.  Each element may
 either be an atom, which will be compared directly, or a list
 starting with `or', in which case check if TEST element is a
 member of the list."
-  (when (= (length test) (length correct))
-    (catch 'mismatch
-      (dotimes (i (length test))
-        (if (listp (nth i correct))
-            (unless (member (nth i test) (cdr (nth i correct)))
-              (throw 'mismatch nil))
-          (unless (equal (nth i test) (nth i correct))
-            (throw 'mismatch nil))))
-      t)))
+  (not
+   (catch 'mismatch
+     (while-let (((and test correct))
+                 (p (pop test))
+                 (c (pop correct)))
+       (if (atom c)
+           (unless (or (equal (car p) c)
+                       (equal (cdr p) c))
+             (throw 'mismatch t))
+         (pop c) ;; 'or keyword
+         (unless (or (member (car p) c)
+                     (member (cdr p) c))
+           (throw 'mismatch t)))))))
 
 (defun key-game--check-frame (frame)
   "Check FRAME for completion.
@@ -763,20 +753,17 @@ member of the list."
 If the frame is complete, return t.  If partially complete,
 return `partial'.  Otherwise, return nil"
   (catch 'result
-    (with-slots (commands keys condition) frame
-      (let* ((n (if commands (length commands) (length keys)))
-             (lossage (if commands
-                          (key-game--get-commands n)
-                        (key-game--get-keys n))))
-        (if (key-game--eq lossage (or commands keys))
-            (throw 'result (or (not condition) (funcall condition))))
-        (setq n (1- n))
-        (while (> n 0)
-          (if (key-game--eq
-               (seq-subseq lossage (- n))
-               (seq-subseq (or commands keys) 0 n))
-              (throw 'result 'partial))
-          (setq n (1- n)))))
+    (with-slots (sequence condition) frame
+      (let ((seq (copy-sequence sequence))
+            (loss (key-game--lossage (length sequence))))
+        (while seq
+          (if (key-game--eq loss seq)
+              (throw 'result
+                     (if (= (length seq) (length sequence))
+                         (or (not condition) (funcall condition))
+                       'partial))
+            (pop loss)
+            (setq seq (butlast seq))))))
     nil))
 
 (defun key-game--neutral ()
@@ -818,12 +805,12 @@ return `partial'.  Otherwise, return nil"
 
 MAX-ATTEMPTS is the number of failed attempts for the frame before
 showing the answer."
-  (with-slots (commands keys hints) frame
+  (with-slots (sequence hints) frame
     (let ((answer (concat "\n\nAnswer: "
                           (mapconcat
                            (lambda (c)
                              (propertize (format "%s" c) 'font-lock-face 'help-key-binding))
-                           (or keys commands)
+                           sequence
                            ", ")))
           (num-attempts (cdar attempts)))
       (if hints

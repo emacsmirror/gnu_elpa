@@ -53,30 +53,29 @@ Here is an example introduction frame:
     "\n\nThis is my game.")
 #+end_src
 
-For challenge frames, specify either a list of commands or key
-sequences. In order to figure out what those sequences are, you can
-use the functions =key-game--get-keys= or =key-game--get-commands= to
-get the latest keypresses or commands entered, respectively. You can
-also use the lossage =C-h l= to see the latest keys and commands
-entered.
+For challenge frames, specify a =:sequence= of commands or key
+descriptions. In order to figure out what that sequence is, you can
+use the command =key-game-capture=, which asks for a certain number of
+commands to capture, and afterwards prints them out. You can also use
+the lossage =C-h l= to see the latest keys and commands entered.
 
 #+begin_src emacs-lisp
   (frame
     :read-only t
-    :keys ("M-f")
+    :sequence ("M-f")
     "\n\nPress M-f.")
 #+end_src
 
 #+begin_src emacs-lisp
   (frame
     :read-only t
-    :commands (next-line)
+    :sequence (next-line)
     "\n\nNavigate to the next line.")
 #+end_src
 
-In addition to commands or key sequences, you can also specify a
-=:condition=, which is an s-expression which will be evaluated after
-the commands or keys are satisfied.
+In addition to commands or key descriptions, you can also specify a
+=:condition=, which is an expression which will be evaluated after the
+=:sequence= is satisfied.
 
 Both intros and frames must be defined within the scope of the level:
 
@@ -90,7 +89,7 @@ Both intros and frames must be defined within the scope of the level:
      "\n\nMy intro message.")
 
     (frame
-     :commands (forward-sexp)
+     :sequence (forward-sexp)
      "\n\nGo forward one sexp"))
 #+end_src
 

@@ -3,24 +3,25 @@
 ;; Copyright (C) 2021-2026 Free Software Foundation, Inc.
 
 ;; Author: Amy Pillow <amypillow@lavache.com>
-;; Version: 1.1.4
+;; Version: 1.1.5
 ;; Package-Requires: ((emacs "25.1") (compat "29"))
 ;; File: key-game.el
 ;; Keywords: games
 ;; URL: https://codeberg.org/strawburster/key-game.git
 
-;; This program is free software; you can redistribute it and/or modify
-;; it under the terms of the GNU General Public License as published by
-;; the Free Software Foundation, either version 3 of the License, or
-;; (at your option) any later version.
+;; This program is free software; you can redistribute it and/or
+;; modify it under the terms of the GNU General Public License as
+;; published by the Free Software Foundation, either version 3 of the
+;; License, or (at your option) any later version.
 
-;; This program is distributed in the hope that it will be useful,
-;; but WITHOUT ANY WARRANTY; without even the implied warranty of
-;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-;; GNU General Public License for more details.
+;; This program is distributed in the hope that it will be useful, but
+;; WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+;; General Public License for more details.
 
 ;; You should have received a copy of the GNU General Public License
-;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+;; along with this program.  If not, see
+;; <https://www.gnu.org/licenses/>.
 
 ;;; Commentary:
 
@@ -109,10 +110,7 @@ answer."))
   (default-mode 'fundamental-mode :type symbol :documentation
                 "Default major mode for frames.")
   (setup nil :documentation
-         "Setup to evaluate before each frame.
-
-If the expression evaluates to nil, the setup for the entire key-game,
-if defined, will be ignored.")
+         "Setup to evaluate before each frame.")
   (intro nil :type key-game-frame :documentation
          "The intro frame for this level.")
   (frames nil :type list :documentation
@@ -176,10 +174,11 @@ completness."))
 
 (defvar key-game nil
   "The current key game being played.")
+(put 'key-game 'permanent-local t)
 
-(defun key-game-state (&optional game)
-  "Get the value of the current state of GAME or `key-game'."
-  (symbol-value (intern (format "%s-state" (or game key-game)))))
+(defun key-game-state ()
+  "Get the value of the current state of `key-game'."
+  (symbol-value (intern (format "%s-state" key-game))))
 
 (defconst key-game--level-complete-frame
   (make-key-game-frame
@@ -199,7 +198,6 @@ completness."))
 
 ;;;; Font lock
 
-;;;###autoload
 (defun key-game-font-lock-keywords (bound)
   "Syntax highlighting within level definitions for `key-game's.
 
@@ -213,10 +211,11 @@ BOUND is the limit of the search for keywords."
         (set-match-data data)
         t))))
 
-;;;###autoload
 (font-lock-add-keywords 'emacs-lisp-mode '(key-game-font-lock-keywords))
 
-;;;; Header line:
+;;;; Key game mode:
+
+;; Header line:
 
 (defun key-game-header--stats ()
   "Statistics about the current level."
@@ -253,7 +252,7 @@ BOUND is the limit of the search for keywords."
         (concat (propertize " " 'display `(space :align-to (- right ,(length desc))))
                 desc)))))
 
-;;;; Key game mode:
+;; Commands
 
 (defun key-game-continue ()
   "Retry the current level or move to the next."
@@ -287,15 +286,13 @@ BOUND is the limit of the search for keywords."
         (push (cons frame 0) attempts)
         (key-game--draw-frame))))))
 
-(defun key-game-menu (&optional game)
-  "Draw the main menu for GAME, or the current key game."
+(defun key-game-menu ()
+  "Draw the main menu for the current key game."
   (interactive)
-  (key-game--clear-buffer game)
-  (with-slots (suspended frame) (key-game-state (or game key-game))
+  (key-game--clear-buffer)
+  (with-slots (suspended frame) (key-game-state)
     (setf suspended t)
-    (with-slots (title prefix message levels)
-        (if game (symbol-value game)
-          (symbol-value key-game))
+    (with-slots (title prefix message levels) (symbol-value key-game)
       (let ((inhibit-read-only t))
         (newline 2)
         (if message (insert message))
@@ -325,9 +322,10 @@ BOUND is the limit of the search for keywords."
   "Start the specificied LEVEL, or restart the current one."
   (interactive)
   (with-slots ((current level) frame frame-complete frame-cleared
-               attempts overlay suspended)
+               attempts suspended)
       (key-game-state)
-    (overlay-put overlay 'after-string nil)
+    (when (not (or level current))
+      (user-error "No level in progress"))
     (when level (setf current level))
     (setf frame-complete nil
           frame-cleared nil
@@ -353,6 +351,8 @@ BOUND is the limit of the search for keywords."
     "r" 'key-game-start-level
     "a" 'key-game-menu
     "C-a" 'key-game-menu))
+
+;; key-game-mode
 
 (define-minor-mode key-game-mode
   "Key game minor mode."
@@ -430,16 +430,36 @@ levels to the game.
 Evaluating a `key-game' form will clear all levels from the game."
   (declare (indent 1) (doc-string 2) (autoload-macro expand))
   (let ((state (intern (format "%s-state" name)))
-        (game (make-key-game :title title :prefix prefix
-                             :message message :max-attempts max-attempts
+        (game (make-key-game :title title
+                             :prefix prefix
+                             :message message
+                             :max-attempts max-attempts
                              :success-message success-message
                              :failure-message failure-message))
         (make-level (intern (format "%s-level" name))))
     `(prog1
-         (defun ,name ()
+         (defun ,name (&optional level)
            ,doc-string
-           (interactive)
-           (key-game-menu ',name))
+           (interactive
+            (when current-prefix-arg
+              (list
+               (let ((levels (key-game-levels ,name)))
+                 (if (numberp current-prefix-arg)
+                     (nth current-prefix-arg levels)
+                   (let ((choices
+                          (mapcar
+                           (lambda (l)
+                             (cons (key-game-level-description l) l))
+                           levels)))
+                     (cdr (assoc (completing-read "Level: " choices
+                                                  nil 'confirm)
+                                 choices))))))))
+           (switch-to-buffer
+            (get-buffer-create ,(format "*%s*" title)))
+           (setq-local key-game ',name)
+           (if level
+               (key-game-start-level level)
+             (key-game-menu)))
        :autoload-end
        (function-put ',make-level 'key-game t) ; Used for `font-lock-mode'
        (defconst ,name ,game
@@ -501,8 +521,7 @@ displayed in the order they are defined unless RANDOM is non-nil.")
                 (defun ,level-sym ()
                   ,doc-string
                   (interactive)
-                  (key-game--clear-buffer ',',name ',mode)
-                  (key-game-start-level ,level-sym))
+                  (,',name ,level-sym))
               :autoload-end
               (push (setq ,level-sym ,level)
                     (key-game-levels ,',name))))))))
@@ -620,22 +639,21 @@ Or a challenge frame might look like this:
               ('t
                (setf frame-complete t
                      frame-cleared t)
-               (key-game--log-attempt)
+               (key-game--log-attempt frame attempts)
                (when (eq (length (key-game-level-frames level))
                          (length attempts))
                  (key-game--log-score level attempts))
                (key-game--success))
               ('nil
                (setf frame-complete t)
-               (key-game--log-attempt)
+               (key-game--log-attempt frame attempts)
                (key-game--failure))))))))))
 
-(defun key-game--log-attempt ()
-  "Log a frame attempt."
-  (with-slots (level frame attempts) (key-game-state)
-    (if (eq frame (caar attempts))
-        (incf (cdar attempts))
-      (push (cons frame 1) attempts))))
+(defun key-game--log-attempt (frame attempts)
+  "Log an attempt for FRAME in ATTEMPTS."
+  (if (eq frame (caar attempts))
+      (incf (cdar attempts))
+    (push (cons frame 1) attempts)))
 
 (defun key-game--log-score (level attempts)
   "Log score for LEVEL based on ATTEMPTS."
@@ -668,22 +686,15 @@ If RANDOM is non-nil, choose randomly from unattempted frames."
         (cadr (memq (caar attempts) frames))
       (car frames))))
 
-(defun key-game--clear-buffer (&optional game mode)
-  "Setup a cleared buffer for GAME with major mode MODE."
-  (setq game (or game key-game))
-  (let ((title (key-game-title (eval game t)))
-        (state (intern (format "%s-state" game)))
-        (inhibit-read-only t))
-    (switch-to-buffer (get-buffer-create (format "*%s*" title)))
-    (unless (key-game-state-p (symbol-value state))
-      (set state (make-key-game-state)))
+(defun key-game--clear-buffer (&optional mode)
+  "Setup a cleared key-game buffer with major mode MODE."
+  (let ((inhibit-read-only t))
     (erase-buffer)
     (funcall (or mode 'fundamental-mode))
-    (setq key-game game)
-    (key-game-mode 1)
-    (read-only-mode 1)
+    (key-game-mode)
+    (read-only-mode)
     (remove-overlays)
-    (setf (key-game-state-overlay (key-game-state game))
+    (setf (key-game-state-overlay (key-game-state))
           (make-overlay 0 0))))
 
 (defun key-game--draw-frame ()
@@ -692,9 +703,9 @@ If RANDOM is non-nil, choose randomly from unattempted frames."
       (key-game-state)
     (with-slots (default-mode setup) level
       (with-slots (mode read-only init commands keys) frame
-        (key-game--clear-buffer key-game (or (key-game--get-major-mode mode)
-                                             default-mode))
-        (setq-local buffer-read-only read-only)
+        (key-game--clear-buffer
+         (or (key-game--get-major-mode mode) default-mode))
+        (unless read-only (read-only-mode -1))
         (setf skip-command t)
         (let ((inhibit-read-only t))
           (eval setup t)
@@ -769,7 +780,7 @@ return `partial'.  Otherwise, return nil"
     nil))
 
 (defun key-game--neutral ()
-  "Create a success message and allow \\<key-game-mode-map>\\[key-game-continue]."
+  "Put a success message in the overlay."
   (with-slots (overlay) (key-game-state)
     (move-overlay overlay (point-max) (point-max))
     (overlay-put overlay 'after-string

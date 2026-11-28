@@ -127,47 +127,6 @@ register_module_func(emacs_env *env,
 	env->funcall(env, env->intern(env, "fset"), 2, elisp_func_args);
 }
 
-/**
- * data2elisp_image - Create an Elisp image object from raw image data
-
- * One needs to be extremely about handling the image data, and make sure it
- * later gets dropped and freed accordingly.
- *
- * Returns: The Elisp image object, which will be a specific plist, and can be
- * rendered in Emacs with `insert-image' or other means.
-
- */
-
-emacs_value
-data2elisp_image(emacs_env *env, int width, int height, char *img_data,
-		 size_t img_size)
-{
-	if (!img_data || img_size == 0 || width <= 0 || height <= 0)
-		return EMACS_NIL;
-
-	emacs_value image_width
-		= env->make_integer(env, width);
-	emacs_value image_height
-		= env->make_integer(env, height);
-	emacs_value img_data_string
-		= env->make_unibyte_string(env, img_data, img_size);
-	emacs_value image_args[9]
-		= { img_data_string,
-		    env->intern(env, "pbm"),
-		    env->intern(env, "t"),
-		    env->intern(env, ":width"),
-		    image_width,
-		    env->intern(env, ":height"),
-		    image_height,
-		    env->intern(env,
-				":scale"), // Never really used, only a placeholder
-		    env->make_integer(env, 1) };
-
-	emacs_value image_data = env->funcall(
-					      env, env->intern(env, "create-image"), 9, image_args);
-
-	return image_data;
-}
 
 /**
  * init_doc_state_ptr - Initialize the DocState and expose it to Elisp.

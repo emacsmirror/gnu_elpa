@@ -1787,12 +1787,12 @@ See `osm-search-server' and `osm-search-language' for customization."
 (defun osm-route (from to by)
   "Fetch a route FROM -> TO with vehicle BY."
   (interactive
-   (let* ((from-name (osm--search-read "Route from: "))
-          (from (osm--search-select from-name nil))
-          (to-name (osm--search-read "Route to: "))
-          (to (osm--search-select to-name nil))
-          (by (completing-read "Go by: " '("Car" "Bike" "Foot") nil t nil t)))
-     (list (cons from-name from) (cons to-name to) by)))
+   (list
+    (let ((from (osm--search-read "Route from: ")))
+      (cons from (osm--search-select from nil)))
+    (let ((to (osm--search-read "Route to: ")))
+      (cons to (osm--search-select to nil)))
+    (completing-read "Go by: " '("Car" "Bike" "Foot") nil t nil t)))
   (let* ((data (osm--fetch-json
                 (format-spec osm-route-server
                              `((?b . ,(downcase by))

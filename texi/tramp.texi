@@ -2396,6 +2396,17 @@ specifies, which shell argument triggers a login shell.  Its default
 value is @t{"-l"}, but some shells, like @command{ksh}, prefer
 @t{"-"}.
 
+@item @t{"connection-timeout"}
+
+@vindex tramp-connection-timeout
+All methods of @file{tramp-androidsu.el}, @file{tramp-gvfs.el},
+@file{tramp-rclone.el}, @file{tramp-sh.el} and @file{tramp-sshfs.el}
+use the property @t{"connection-timeout"}.  This is the time (in
+seconds) the initial handshake must finish.  If this connection
+property isn't set, or there doesn't exist a predefined value for the
+method in @code{tramp-methods}, the global value of
+@code{tramp-connection-timeout} is used.
+
 @item @t{"session-timeout"}
 
 All @file{tramp-sh.el} based methods accept the property
@@ -2441,6 +2452,13 @@ The directory file name an @acronym{FUSE}-based file system is mounted
 on.  The default value of this property is
 @t{"<TMP>/tramp.method.user@@host#port"} (not specified in
 @code{tramp-methods}).  @ref{Temporary directory}.
+
+@item @t{"mount-prefix"}
+
+The remote prefix used for mounting an @acronym{FUSE}-based file
+system.  Per default, it is @t{"/"}.  However, for some
+@option{rclone} types this raises permission problems, so a value of
+@t{""} (mount the home directory) is better suited.
 
 @item @t{"mount-args"}@*
 @t{"copyto-args"}@*
@@ -3186,6 +3204,20 @@ Example:
 @end group
 @end lisp
 
+The remote prefix used for mounting, per default @t{"/"}, can be
+overwritten by the connection property @t{"mount-prefix"},
+@pxref{Predefined connection information}.  This is needed for some
+sftp-type connections of @option{rclone}, for example:
+
+@lisp
+@group
+(add-to-list 'tramp-connection-properties
+             `(,(regexp-quote "@trampfn{rclone,ftphost,}")
+               "mount-prefix" ""))
+@end group
+@end lisp
+@c https://rclone.org/sftp/
+
 @vindex tramp-fuse-unmount-on-cleanup
 The user option @code{tramp-fuse-unmount-on-cleanup}, when set to
 non-@code{nil}, controls, whether a mount point is unmounted on
@@ -3203,6 +3235,10 @@ Sometimes, the saved configuration expires.  In this case, you must
 renew it with the command @samp{rclone config reconnect
 @var{remote}:}, with @var{remote} being the name of your configured
 system storage.
+
+Sometimes, it is needed to change the remote prefix to @t{""} (the
+remote home directory, see above), because the remote root directory
+does not have proper permissions.
 
 The default arguments of the @command{rclone} operations
 @command{mount}, @command{copyto}, @command{moveto} and
@@ -4247,6 +4283,10 @@ upon first connection.  Alternatively, use an absolute path or extend
 (add-to-list 'tramp-remote-path "/appli/pub/bin")
 @end group
 @end lisp
+
+@vindex QUOTING_STYLE@r{, environment variable}
+@value{tramp} sets the environment variable @env{QUOTING_STYLE} to
+@samp{literal} for proper function of the GNU coreutils commands.
 
 @vindex tramp-remote-process-environment
 Customize user option @code{tramp-remote-process-environment} to
@@ -6542,9 +6582,20 @@ You can change this directory by setting the user option
 @item
 I get an error @samp{Method `gdrive' not supported by GVFS}.
 
-@samp{google-drive} has been disabled in @acronym{GNOME} 50.  It is
-not clear yet whether and when it will be reenabled.
+@samp{google-drive} GVFS backend has been disabled in @acronym{GNOME}
+50.  It is not clear yet whether and when it will be reenabled.
 @c @uref{https://discourse.gnome.org/t/google-drive-in-gnome-50/34417}
+
+
+@item
+I get an error @samp{Method `afp' not supported by GVFS}.
+@item
+I get an error @samp{Method `archive' not supported by GVFS}.
+
+@samp{afp} and @samp{archive} GVFS backends have been disabled in
+@acronym{GNOME} 51.  Likely, both methods will be removed in a future
+@value{tramp} version.
+@c @uref{https://ondrej.holych.net/whats-new-in-gvfs-for-gnome-51}
 
 @item
 How to ignore errors when changing file attributes?
@@ -7268,6 +7319,8 @@ performance of @value{tramp} actions.
 
 If @code{tramp-verbose} is greater than or equal to 11, @value{tramp}
 function call traces are written to the buffer @file{*trace tramp/foo*}.
+When @code{tramp-debug-to-file} is non-@code{nil}, the trace buffer is
+written to file as well.
 
 When @code{tramp-debug-command-messages} is non-@code{nil}, the debug
 buffer contains all messages with verbosity level 6 (sent and received

@@ -206,8 +206,7 @@ one fall back to the buffer-local scale value."
 (defun emureader--enqueue-command (cmd args)
   "Add CMD with ARGS to the queue and start processing if needed."
   (push (apply #'apply-partially cmd args) emureader--command-queue)
-  (unless (active-minibuffer-window)
-    (add-hook 'post-command-hook #'emureader--process-command-queue nil t)))
+  (add-hook 'post-command-hook #'emureader--process-command-queue nil t))
 
 (defmacro emureader--define-queue-command (name arglist docstring interactive &rest body)
   "Define NAME as a emureader command.

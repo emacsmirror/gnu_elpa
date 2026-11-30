@@ -956,8 +956,7 @@ Keybindings:
 	       (file-regular-p buffer-file-name)
 	       (file-readable-p buffer-file-name))
     (message "EMuReader did not open the document: %s is not a valid file"
-             (or buffer-file-name "<no file>"))
-    (kill-buffer (current-buffer)))
+             (or buffer-file-name "<no file>")))
 
   (setq-local buffer-read-only t
 	      global-linum-mode nil

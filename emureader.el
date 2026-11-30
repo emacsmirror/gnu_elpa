@@ -85,17 +85,21 @@
 		     " module"))
     (with-current-buffer "*emureader-module-compilation*"
       ;; Buffer-local hook
-      (add-hook 'compilation-finish-functions #'emureader--post-build nil t))
-    ;; Let it compile.
-    (sit-for 1)))
+      (add-hook 'compilation-finish-functions #'emureader--post-build nil t))))
+
+(defun emureader--module-available-p ()
+  "Return non-nil if the dynamic module is loaded.
+
+It also loads it if it is already built."
+  (when (emureader--module-built-p)
+    (emureader--load-module))
+  (featurep 'emureader-dyn))
 
 (defun emureader-ensure-module ()
   "Ensure emureader's dynamic module is loaded."
-  (unless (featurep 'emureader-dyn)
-    (if (emureader--module-built-p)
-	(emureader--load-module)
-      (when (yes-or-no-p "Build emureader's dynamic module? ")
-	(emureader-build)))))
+  (unless (emureader--module-available-p)
+    (when (yes-or-no-p "Build emureader's dynamic module? ")
+      (emureader-build))))
 
 (defvar emureader--recent-pagenumber-fallback)
 (defvar emureader-current-doc-state-ptr)
@@ -948,11 +952,15 @@ Keybindings:
   ;; `emureader-global-dark-mode' to take effect.  This means all
   ;; things which expect the document to have already rendered should
   ;; be called from here instead of the body.
-  :after-hook (progn
-		(unless (bound-and-true-p
-			 emureader-current-doc-render-status)
-		  (emureader--render-buffer))
-		(funcall emureader-default-fit))
+  :after-hook
+  ;; We don't render if the module is not available.
+  ;; `emureader--post-build' will take care of rerunning the mode once
+  ;; the build is done.
+  (when (emureader--module-available-p)
+    (unless (bound-and-true-p
+	     emureader-current-doc-render-status)
+      (emureader--render-buffer))
+    (funcall emureader-default-fit))
 
   (emureader-ensure-module)
 
@@ -973,31 +981,34 @@ Keybindings:
 	      blink-cursor-mode nil)
   (set-buffer-modified-p nil)
   (auto-revert-mode 1)
-  (setq-local revert-buffer-function #'emureader--non-queue-refresh-doc-buffer)
 
-  ;; Disable `pixel-scroll-precision-mode' locally because it doesn't
-  ;; work nicely with `emureader-mode'.
-  (when (bound-and-true-p pixel-scroll-precision-mode)
-    (setq-local pixel-scroll-precision-mode nil))
+  ;; We also avoid setting these until the module is loaded.
+  (when (emureader--module-available-p)
+    (setq-local revert-buffer-function #'emureader--non-queue-refresh-doc-buffer)
 
-  (declare-function emureader-bookmark-make-record "emureader-bookmark")
-  (setq-local bookmark-make-record-function
-	      #'emureader-bookmark-make-record)
+    ;; Disable `pixel-scroll-precision-mode' locally because it doesn't
+    ;; work nicely with `emureader-mode'.
+    (when (bound-and-true-p pixel-scroll-precision-mode)
+      (setq-local pixel-scroll-precision-mode nil))
 
-  (declare-function emureader--outline-imenu-goto "emureader-outline")
-  (declare-function emureader--outline-imenu-create-index "emureader-outline")
-  (setq-local imenu-create-index-function #'emureader--outline-imenu-create-index
-	      imenu-default-goto-function #'emureader--outline-imenu-goto)
+    (declare-function emureader-bookmark-make-record "emureader-bookmark")
+    (setq-local bookmark-make-record-function
+		#'emureader-bookmark-make-record)
 
-  (add-hook 'window-size-change-functions #'emureader--center-page nil t)
+    (declare-function emureader--outline-imenu-goto "emureader-outline")
+    (declare-function emureader--outline-imenu-create-index "emureader-outline")
+    (setq-local imenu-create-index-function #'emureader--outline-imenu-create-index
+		imenu-default-goto-function #'emureader--outline-imenu-goto)
 
-  ;;`bookmark--jump-via' messes up with centering, so we need to center again.
-  (add-hook 'bookmark-after-jump-hook #'emureader--center-page nil t)
-  ;; Depth 90 so that it runs after `save-place-to-alist' so scroll/page
-  ;; are saved before the document state is cleared.
-  (add-hook 'kill-buffer-hook #'emureader--clear-doc-memory 90 t)
-  (add-hook 'window-configuration-change-hook #'emureader--manage-window-overlays nil t)
-  (add-hook 'window-buffer-change-functions #'emureader--handle-window-buffer-change nil t))
+    (add-hook 'window-size-change-functions #'emureader--center-page nil t)
+
+    ;;`bookmark--jump-via' messes up with centering, so we need to center again.
+    (add-hook 'bookmark-after-jump-hook #'emureader--center-page nil t)
+    ;; Depth 90 so that it runs after `save-place-to-alist' so scroll/page
+    ;; are saved before the document state is cleared.
+    (add-hook 'kill-buffer-hook #'emureader--clear-doc-memory 90 t)
+    (add-hook 'window-configuration-change-hook #'emureader--manage-window-overlays nil t)
+    (add-hook 'window-buffer-change-functions #'emureader--handle-window-buffer-change nil t)))
 
 (defun emureader-mode-line ()
   "Set custom mode-line interface when reading documents."

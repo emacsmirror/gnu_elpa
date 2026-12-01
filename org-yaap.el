@@ -194,8 +194,12 @@ override this value."
 
 (defcustom org-yaap-alert-severity nil
   "Alert severity to use.
-This can also be set with the ALERT_SEVERITY property on a
-heading to override this value."
+This can also be set with the ALERT_SEVERITY property on a heading to
+override this value.  The defualt is `normal'.  The meaning of the value
+will depend on the notification daemon.  On Linux, `low' and `normal'
+will disappear after some time while `critical' will not.  On Termux for
+Android, all notifications will not dissapear and `low' will not make a
+sound while `normal' and `critical' will."
   :type '(choice (const :tag "default" nil)
                  (const critical)
                  (const normal)

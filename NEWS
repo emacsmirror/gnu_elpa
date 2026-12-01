@@ -1,5 +1,11 @@
 # -*- mode: org -*-
 
+* 1.1.1
+
+- Add better documentation for urgency keyword
+- Updated maintainer information and location of releases
+- Add suggested changes from Philip Kaludercic <philipk@posteo.net>
+
 * 1.1.0
 
 So I guess I already released version 1.0.0 but it somehow slipped my

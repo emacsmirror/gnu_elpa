@@ -2,7 +2,8 @@
 
 ;; Copyright (C) 2021-2026 Free Software Foundation, Inc.
 
-;; Author: Amy Grinn <grinn.amy@gmail.com>
+;; Maintainer: Amy Pillow <amypillow@lavache.com>
+;; Author: Amy Pillow <amypillow@lavaceh.com>
 ;;         Stanislav Ochotnický <sochotnicky@gmail.com>
 ;; Version: 1.1.0
 ;; File: org-yaap.el

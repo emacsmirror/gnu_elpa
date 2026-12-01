@@ -10,7 +10,7 @@ not been completed yet.
 
 * Installation
 
-First, [[https://gitlab.com/grinn.amy/org-yaap/-/releases][download the latest release]] (=org-yaap-x.y.z.el=)
+First, [[https://codeberg.org/strawburster/org-yaap/releases/latest][download the latest release]] (=org-yaap-x.y.z.el=)
 
 Then, =M-x package-install-file RET org-yaap-x.y.z.el RET=
 

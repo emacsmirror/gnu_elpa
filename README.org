@@ -68,7 +68,7 @@ Or if you use =use-package=,
 #+end_src
 
 + Dependencies
- - =mupdf= @ =v1.26.0=
+ - =mupdf= ≥ =v1.26.0=
  - =gcc=
  - =GNU Make=
 

@@ -3,7 +3,7 @@
 ;; Copyright (C) 2013-2026  Free Software Foundation, Inc.
 
 ;; Author: Michael R. Mauger <michael@mauger.com>
-;; Version: 1.2.261121
+;; Version: 1.2.261130
 ;; SPDX-License-Identifier: GPL-3.0-or-later
 ;; Package-Type: simple
 ;; Package-Requires: ((emacs "27.1"))
@@ -121,7 +121,7 @@ theme followed by the list bar colors.")
 (defcustom greenbar-lighter
   (let ((green (if (eq frame-background-mode 'dark)
                    "green1" "green4")))
-    `(" " (:propertize "\N{Sparse Horizontal Fill}" face ((t :foreground ,green )))))
+    `(" " (:propertize "\N{Sparse Horizontal Fill}" face ( :foreground ,green ))))
   "The minor mode lighter that appears in the mode line."
   :type 'sexp)
 (put 'greenbar-lighter 'risky-local-variable t)
@@ -207,7 +207,7 @@ set of background colors found in
 
 ;;;###autoload
 (define-minor-mode greenbar-mode
-  "Enable \"green bar striping\" of comint output."
+  "Enable `green bar striping' of comint output."
   :lighter greenbar-lighter
   (if greenbar-mode
       (add-hook 'comint-output-filter-functions

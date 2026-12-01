@@ -103,7 +103,7 @@ For example:
 
 #+begin_src emacs-lisp
   (frame
-   :commands (fill-paragraph)
+   :sequence (fill-paragraph)
    "\n\nFill this paragraph"
    (goto-char (point-max))
    (setq-local fill-column 10))
@@ -182,6 +182,6 @@ New:
      "\n\nExample intro.")
     (frame
      :read-only t
-     :keys ("o")
+     :sequence ("o")
      "\n\nType `o'"))
 #+end_src

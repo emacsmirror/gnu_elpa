@@ -3,7 +3,7 @@
 ;; Copyright (C) 2021-2026 Free Software Foundation, Inc.
 
 ;; Author: Amy Pillow <amypillow@lavache.com>
-;; Version: 1.1.5
+;; Version: 1.2.0
 ;; Package-Requires: ((emacs "25.1") (compat "29"))
 ;; File: key-game.el
 ;; Keywords: games
@@ -44,18 +44,18 @@
 ;;     "Level 1: intro")
 ;;
 ;; Within the level creation macro, define `frame's and, optionally,
-;; an `intro':
+;; an `intro' or `outro':
 ;;
 ;;   (example-level level-1
 ;;     "Level 1: intro"
 ;;     (intro
 ;;      "This is an intro.")
 ;;     (frame
-;;      :keys ("x")
+;;      :sequence ("x")
 ;;      "Press the `x' key: "
 ;;      (goto-char (point-max)))
 ;;     (frame
-;;      :commands (next-line)
+;;      :sequence (next-line)
 ;;      "Go to the next line\n"))
 ;;
 ;; See the documentation for `key-game-frame' for all options for
@@ -76,41 +76,37 @@
   (no-stats nil :type boolean :documentation
             "Whether to show stats in the header-line")
   (mode nil :type symbol :documentation
-        "Override default major mode for the key-game in this level.")
+        "Major mode for the frame.")
   (sequence nil :type list :documentation
             "A list of commands or keys a user must enter.")
   (condition nil :documentation
              "A condition that must return t after the commands or keys for this frame
 are satisfied.")
-  (message nil :type string :documentation
-           "Message to display at the beginning of the frame.")
-  (read-only t :type boolean :documentation
+  (read-only nil :type boolean :documentation
              "Whether to enable `read-only-mode' for this frame")
   (init nil :type list :documentation
         "S-expression to run at the beginning of the frame.")
-  (success-message "" :type string :documentation
+  (success-message nil :type string :documentation
                    "Message to display at the bottom after completing this frame.")
-  (failure-message "" :type string :documentation
+  (failure-message nil :type string :documentation
                    "Message to display at the bottom after failing this frame.")
+  (max-attempts nil :type number :documentation
+                "Maximum number of attempts before the answer is shown.")
   (hints nil :type list :documentation
-         "A association list of (min-attempts . hint) where min-attempts is a
+         "A association list of (MIN-ATTEMPTS . HINT) where min-attempts is a
 number and hint is either a string or the symbol `answer' to display the
 answer."))
 
 (cl-defstruct key-game-level
   "A representation of a level in the key game."
-  (name nil :type symbol :documentation
-        "The function symbol used to play this level.")
-  (description "" :type string :documentation
+  (description nil :type string :documentation
                "Description of the current level")
   (random nil :type boolean :documentation
           "Whether or not to display frames in a random order.")
-  (default-mode 'fundamental-mode :type symbol :documentation
-                "Default major mode for frames.")
-  (setup nil :documentation
-         "Setup to evaluate before each frame.")
   (intro nil :type key-game-frame :documentation
          "The intro frame for this level.")
+  (outro nil :type key-game-frame :documentation
+         "The outro frame for this level.")
   (frames nil :type list :documentation
           "List of frames for the current level.")
   (score nil :type cons :documentation
@@ -119,19 +115,13 @@ score."))
 
 (cl-defstruct key-game
   "Static properties of a key-game."
-  (title "" :type string :documentation
+  (title nil :type string :documentation
          "Title of the key game.")
-  (message "" :type string :documentation
+  (message nil :type string :documentation
            "The message displayed before the main menu.")
-  (prefix "C-c" :type string :documentation
+  (prefix nil :type string :documentation
           "Keymap prefix for key-game commands")
-  (max-attempts 3 :type number :documentation
-                "Maximum number of attempts before showing a hint.")
-  (success-message "Great job!" :type string :documentation
-                   "Message to display at the bottom after completing a frame.")
-  (failure-message "Not quite." :type string :documentation
-                   "Message to display at the bottom after failing a frame.")
-  (levels nil :type key-game-level :documentation
+  (levels nil :type list :documentation
           "Levels of the game."))
 
 (cl-defstruct key-game-state
@@ -154,45 +144,11 @@ score."))
                 "Skip processing the next command entered by the user for frame
 completness."))
 
-(defun key-game--clear-state (state)
-  "Clear all properties from STATE struct."
-  (with-slots (level frame frame-complete frame-cleared attempts
-                     overlay suspended skip-command)
-      state
-    (setf level nil
-          frame nil
-          frame-complete nil
-          frame-cleared nil
-          attempts nil
-          overlay nil
-          suspended nil
-          skip-command nil)))
-
 ;;;; Variables:
 
 (defvar key-game nil
   "The current key game being played.")
 (put 'key-game 'permanent-local t)
-
-(defun key-game-state ()
-  "Get the value of the current state of `key-game'."
-  (symbol-value (intern (format "%s-state" key-game))))
-
-(defconst key-game--level-complete-frame
-  (make-key-game-frame
-   :mode 'fundamental
-   :read-only t
-   :init '(let ((level (key-game-state-level (key-game-state))))
-            (insert "\n\nCongratulations!\n\nYou've completed "
-                    (key-game-level-description level)
-                    (substitute-command-keys "\n\nPress \\[key-game-continue] to "))
-            (if (key-game--next-level level)
-                (insert "continue to the next level.")
-              (insert "return to the main menu"))
-            (insert (substitute-command-keys "\n\nPress \\[key-game-start-level] to restart this level.")
-                    (substitute-command-keys "\n\nPress \\[key-game-menu] to return to the main menu."))
-            (goto-char (point-min))))
-  "Frame to show after a level has been completed.")
 
 ;;;; Font lock
 
@@ -200,7 +156,7 @@ completness."))
   "Syntax highlighting within level definitions for `key-game's.
 
 BOUND is the limit of the search for keywords."
-  (when (re-search-forward "\\_<\\(?:frame\\|intro\\)\\_>" bound t)
+  (when (re-search-forward "\\_<\\(?:frame\\|intro\\|outro\\)\\_>" bound t)
     (let ((data (match-data))
           (container (ignore-errors
                        (save-excursion (up-list -2) (forward-char)
@@ -217,24 +173,26 @@ BOUND is the limit of the search for keywords."
 
 (defun key-game-header--stats ()
   "Statistics about the current level."
-  (with-slots (suspended level frame frame-cleared attempts) (key-game-state)
-    (unless (or suspended (key-game-frame-no-stats frame))
-      (concat
-       (mapconcat
-        (lambda (attempts) (if (> attempts 1) "x" "."))
-        (reverse (mapcar 'cdr (if (eq frame key-game--level-complete-frame)
-                                  attempts
-                                (cdr attempts)))))
-       (let ((latest (cdar attempts)))
-         (cond
-          ((memq frame (list (key-game-level-intro level)
-                             key-game--level-complete-frame))
-           "")
-          ((eq latest 0) "o")
-          ((and (eq latest 1) frame-cleared "."))
-          (t "x")))
-       (with-slots (frames) level
-         (make-string (- (length frames) (length attempts)) ?-))))))
+  (with-slots (suspended level frame frame-cleared attempts)
+      (key-game-state)
+    (with-slots (intro outro) level
+      (unless (or suspended (key-game-frame-no-stats frame))
+        (concat
+         (mapconcat
+          (lambda (attempts) (if (> attempts 1) "x" "."))
+          (reverse (mapcar 'cdr (if (eq frame outro)
+                                    attempts
+                                  (cdr attempts)))))
+         (let ((latest (cdar attempts)))
+           (cond
+            ((memq frame (list intro outro))
+             "")
+            ((eq latest 0) "o")
+            ((and (eq latest 1) frame-cleared "."))
+            (t "x")))
+         (make-string (- (length (key-game-level-frames level))
+                         (length attempts))
+                      ?-))))))
 
 (defun key-game-header--center ()
   "Centered text for the key game header."
@@ -258,25 +216,22 @@ BOUND is the limit of the search for keywords."
   (with-slots (level suspended attempts frame
                      frame-complete frame-cleared overlay)
       (key-game-state)
-    (with-slots (frames random) level
+    (with-slots (frames outro random) level
       (cond
        (suspended
         (when frame
           (setf suspended nil)
           (key-game--draw-frame)
-          (key-game--neutral)))
-       ((eq frame key-game--level-complete-frame)
-        (let ((next (key-game--next-level level)))
-          (key-game--clear-state (key-game-state))
-          (if next
-              (funcall (key-game-level-name next))
-            (key-game-menu))))
+          (key-game--set-overlay 'neutral)))
+       ((eq frame outro)
+        (funcall key-game (key-game--next-level level)))
        ((or (not frame-complete) (not frame-cleared))
         (setf frame-complete nil)
         (key-game--draw-frame))
        ((eq (length attempts) (length frames))
-        (setf frame key-game--level-complete-frame)
-        (key-game--draw-frame))
+        (setf frame outro)
+        (key-game--draw-frame)
+        (key-game--set-overlay 'level-complete))
        (t
         (setf frame (key-game--next-frame frames attempts random)
               frame-complete nil
@@ -299,10 +254,10 @@ BOUND is the limit of the search for keywords."
           (insert (substitute-command-keys
                    "Press \\[key-game-continue] to continue your saved game.")))
         (dolist (level (reverse levels))
-          (with-slots (description name score frames) level
+          (with-slots (description score frames) level
             (newline 2)
             (insert-button description 'action
-                           `(lambda (_btn) (,name)))
+                           `(lambda (_btn) (,key-game ,level)))
             (when score
               (newline)
               (insert (format "High score: %d%% (latest: %d%%)"
@@ -392,21 +347,14 @@ BOUND is the limit of the search for keywords."
        (when (= (cl-incf i) n)
          (remove-hook 'post-command-hook 'key-game--capture-hook t)
          (pp (key-game--lossage n)))))
-   t))
+   nil t))
 
 ;;;; Macros
 
-(defun key-game--get-major-mode (name)
-  "Get the symbol for the major mode from NAME."
-  (when name
-    (if (string-match-p "-mode$" (symbol-name name))
-        name
-      (intern (format "%s-mode" name)))))
-
 (cl-defmacro key-game (name doc-string
-                            &key title message
+                            &key title message setup read-only
                             (prefix "C-c")
-                            mode setup
+                            (mode 'fundamental-mode)
                             (max-attempts 3)
                             (success-message "Great job!")
                             (failure-message "Not quite."))
@@ -427,6 +375,8 @@ MODE is the default major mode to use for each frame, excluding
 the main menu.  Individually, each frame can specify a different
 mode.  Appending \"-mode\" to this parameter is optional.
 
+READ-ONLY is a boolean whether to turn on `read-only-mode' by default.
+
 SETUP is an s-expression which will be evaluated for each frame.
 
 MAX-ATTEMPTS is the maximum number of attempts for each frame before
@@ -443,12 +393,10 @@ Evaluating a `key-game' form will clear all levels from the game."
   (declare (indent 1) (doc-string 2) (autoload-macro expand))
   (let ((state (intern (format "%s-state" name)))
         (game (make-key-game :title title
-                             :prefix prefix
-                             :message message
-                             :max-attempts max-attempts
-                             :success-message success-message
-                             :failure-message failure-message))
+                             :message message))
         (make-level (intern (format "%s-level" name))))
+    (when prefix
+      (setf (key-game-prefix game) prefix))
     `(prog1
          (defun ,name (&optional level)
            ,doc-string
@@ -473,15 +421,22 @@ Evaluating a `key-game' form will clear all levels from the game."
                (key-game-start-level level)
              (key-game-menu)))
        :autoload-end
-       (function-put ',make-level 'key-game t) ; Used for `font-lock-mode'
        (defconst ,name ,game
          ,(concat "Definition of " title "."))
        (defconst ,state ,(make-key-game-state)
          ,(concat "The current state of " title "."))
-       (cl-defmacro ,make-level (name doc-string &rest frames
-                                      &key next random mode setup
-                                      &allow-other-keys)
-         ,(concat "Create a new level for `" (symbol-name name) "' named NAME.
+       (function-put ',make-level 'key-game t) ; Used for `font-lock-mode'
+       (eval-when-compile
+         (cl-defmacro ,make-level (name doc-string &rest frames
+                                        &key next random
+                                        (mode ',mode)
+                                        (read-only ,read-only)
+                                        (setup ',setup)
+                                        (max-attempts ,max-attempts)
+                                        (success-message ,success-message)
+                                        (failure-message ,failure-message)
+                                        &allow-other-keys)
+           ,(concat "Create a new level for `" (symbol-name name) "' named NAME.
 
 DOC-STRING will be used to create the menu entry.
 
@@ -490,135 +445,173 @@ NEXT is ignored.
 If RANDOM is non-nil, display all specified FRAMES in a random
 order.
 
-MODE is the default major mode to use for each frame.  Individually,
-each frame can specify a different mode.  Appending \"-mode\" to this
-parameter is optional.
+READ-ONLY is a boolean whether to turn on `read-only-mode' by default in
+this level.
 
-SETUP can be an expression run before each frame. If the expression
-evaluates to nil, the setup expression for the entire key-game, if
-defined, will be ignored.
+MODE is the default major mode to use for each frame.  Appending
+\"-mode\" to this parameter is optional.
 
-The rest of the arguments FRAMES should be either `intro' or
-`frame' macro calls.  See the documentation for `key-game-frame'
-for available options.  One `intro' can be specified and will
-always be displayed first.  Each `frame' specified will be
-displayed in the order they are defined unless RANDOM is non-nil.")
-         (declare (indent 1) (doc-string 2) (autoload-macro expand))
-         (ignore next)
-         (dolist (k '(:next :random :mode :setup))
-           (cl-remf frames k))
-         (setq mode (or (key-game--get-major-mode mode) ;; level spec
-                        ',(key-game--get-major-mode mode) ;; game spec
-                        'fundamental-mode))
-         (unless setup (setq setup ',setup))
-         (let* ((level-sym (intern (format "%s-%s" ',name name)))
-                (level (make-key-game-level
-                        :description doc-string
-                        :name level-sym
-                        :random random
-                        :setup setup
-                        :default-mode mode
-                        :intro (when-let* ((frame (seq-find
-                                                   (lambda (f)
-                                                     (eq 'intro (car f)))
-                                                   frames)))
-                                 (apply 'key-game-frame (cdr frame)))
-                        :frames (reverse
-                                 (mapcan
-                                  (lambda (f)
-                                    (when (eq 'frame (car f))
-                                      (list (apply 'key-game-frame (cdr f)))))
-                                  frames)))))
-           `(prog1
-                (defun ,level-sym ()
-                  ,doc-string
-                  (interactive)
-                  (,',name ,level-sym))
-              :autoload-end
-              (push (setq ,level-sym ,level)
-                    (key-game-levels ,',name))))))))
+SETUP can be an expression run before each frame.
 
-(cl-defun key-game-frame (&rest init
-                                &key mode sequence commands keys condition
-                                read-only no-stats hints
-                                success-message failure-message
-                                &allow-other-keys)
-  "Create a frame for a key game.
+MAX-ATTEMPTS is the maximum number of attempts for each frame before
+showing the answer.
 
-MODE is the major mode for this frame, overriding the game's
-default mode if it is set.  Appending \"-mode\" to this is
-optional.
+SUCCESS-MESSAGE is a message to be displayed after each frame is
+completed, and FAILURE-MESSAGE is displayed on a frame failure.
 
-A SEQUENCE can be specified for the frame.  Otherwise, a continue
-message will be displayed immediately.  COMMANDS or KEYS are deprecated
-aliases for SEQUENCE.
+The rest of the arguments FRAMES should be either `intro', `outro' or
+`frame' macro calls.  One `intro' can be specified and will always be
+displayed first, and similarly for `outro'.  If an `outro' is not
+specified, a default outro frame will display the score for the level
+after it is completed.
 
-SEQUENCE is a list of command symbols or key strings which should be
-entered by the player in the order they are defined.  If a member is
-itself a list, the first symbol should be `or' and the rest of the list
-are all valid commands or keys for the player to enter.  For example:
+Each `frame' specified will be displayed in the order they are defined
+unless RANDOM is non-nil.
 
-`:sequence' (\"a\" \"b\" \"c\"
-           `next-line' (or `backward-word' `backward-sexp'))
+  (frame &rest init &key sequence command keys condition no-stats hints mode read-only success-message failure-message max-attempts &allow-other-keys)
 
-Means the user should type \"abc\", navigate to the next line, and then
-either move backward a single word or backward a single s-expression in
-order to complete this frame.
+    Register a challenge frame for the current level.  Completed frames
+    will contribute to a level's overall score.
 
-CONDITION is an s-expression which will be evaluated after SEQUENCE is
-satisfied.  If it returns a non-nil value, the frame is considered
-complete, otherwise it is considered failed.
+    A SEQUENCE can be specified for the frame.  Otherwise, a continue
+    message will be displayed immediately.
 
-If READ-ONLY is non-nil, the buffer will be placed in
-`read-only-mode'.
+    SEQUENCE is a list of command symbols or key strings which should be
+    entered by the player in the order they are defined.  If a member is
+    itself a list, the first symbol should be `or' and the rest of the
+    list are all valid commands or keys for the player to enter.  For
+    example:
 
-If NO-STATS is non-nil, the statistics will be hidden from the
-header line.
+      :sequence (\"a\" \"b\" \"c\" next-line (or backward-word backward-sexp))
 
-HINTS is an association list of (min-attempts . hint), where
-min-attempts is a number and hint is either a string to show or the
-symbol `answer' to display the answer.
+    Means the user should type \"abc\", navigate to the next line, and
+    then either move backward a single word or backward a single
+    s-expression in order to complete this frame.  COMMANDS or KEYS are
+    deprecated aliases for SEQUENCE.
 
-SUCCESS-MESSAGE is a message to be displayed after the frame is
-completed, and FAILURE-MESSAGE is displayed on frame failure.
+    CONDITION is an s-expression which will be evaluated after SEQUENCE
+    is satisfied.  If it returns a non-nil value, the frame is
+    considered complete, otherwise it is considered failed.
 
-The rest of the arguments INIT are evaluated with a blank buffer.
-If the first element is a string, that string will be printed to
-the buffer with command names substituted with key descriptions
-via `substitute-command-keys'.
+    If NO-STATS is non-nil, the statistics will be hidden from the
+    header line.
 
-For example, an intro might look like this:
+    HINTS is an association list of (MIN-ATTEMPTS . HINT), where
+    MIN-ATTEMPTS is a number and HINT is either a string to show or the
+    symbol `answer' to display the answer.
 
-\(intro
- :read-only t
- \"This is an intro message.\")
+    READ-ONLY is a boolean whether to turn on `read-only-mode' by
+    default in this level.
 
-Or a challenge frame might look like this:
+    MODE is the default major mode to use for each frame.  Appending
+    \"-mode\" to this parameter is optional.
 
-\(frame
- :keys (\"o\")
- \"Type the letter `o': \"
- (goto-char (point-max)))"
-  (dolist (k '(:mode :sequence :commands :keys :condition :read-only
-                     :no-stats :hints :success-message :failure-message))
-    (cl-remf init k))
-  (setq mode (key-game--get-major-mode mode))
-  (if (stringp (car init))
-      (push `(save-excursion
-               (insert (substitute-command-keys ,(pop init))))
-            init))
-  (make-key-game-frame
-   :no-stats no-stats
-   :sequence (or sequence keys commands)
-   :condition condition
-   :init (cons 'progn init)
-   :read-only read-only
-   :mode mode
-   :hints hints
-   :success-message success-message
-   :failure-message failure-message))
+    MAX-ATTEMPTS is the maximum number of attempts for the frame before
+    showing the answer, if HINTS are not provided.
+
+    SUCCESS-MESSAGE is a message to be displayed after each frame is
+    completed, and FAILURE-MESSAGE is displayed on a frame failure.
+
+    The rest of the arguments INIT are evaluated with a blank buffer.
+    If the first element is a string, that string will be printed to the
+    buffer with command names substituted with key descriptions via
+    `substitute-command-keys'.
+
+    For example:
+
+      (frame
+       :sequence (\"o\" \"h\")
+       \"Type the letter `o', then `h': \")
+
+  (intro ...)
+
+    Create an intro frame for the current level.  Intro frames won't
+    contribute to a level's overall score.  The arguments are the same
+    as for (frame ...)
+
+  (outro ...)
+
+    Create an level-completion frame for the current level.  Outro
+    frames won't contribute to a level's overall score.  The arguments
+    are the same as for (frame ...)")
+           (declare (indent 1) (doc-string 2) (autoload-macro expand))
+           (ignore next)
+           (dolist (k '( :next :random :mode :setup :success-message
+                         :failure-message :max-attempts))
+             (cl-remf frames k))
+           (let* ((level-sym (intern (format "%s-%s" ',name name)))
+                  (level (make-key-game-level
+                          :description doc-string
+                          :random random)))
+             `(prog1
+                  (defun ,level-sym ()
+                    ,doc-string
+                    (interactive)
+                    (,',name ,level-sym))
+                :autoload-end
+                (cl-macrolet
+                    ((make-frame (&rest init &key sequence commands
+                                        keys condition no-stats hints
+                                        (mode ',mode)
+                                        (read-only ,read-only)
+                                        (success-message ,success-message)
+                                        (failure-message ,failure-message)
+                                        (max-attempts ,max-attempts)
+                                        &allow-other-keys)
+                       (dolist (k '( :sequence :commands :keys
+                                     :condition :no-stats :hints :mode
+                                     :read-only :success-message
+                                     :failure-message :max-attempts))
+                         (cl-remf init k))
+                       (when (stringp (car init))
+                         (push `(save-excursion
+                                  (insert (substitute-command-keys
+                                           ,(pop init))))
+                               init))
+                       (unless (string-suffix-p "-mode" (symbol-name mode))
+                         (setq mode (intern (format "%s-mode" mode))))
+                       `(make-key-game-frame
+                         :sequence ',(or sequence commands keys)
+                         :condition ',condition
+                         :hints ',hints
+                         :no-stats ,no-stats
+                         :mode ',mode
+                         :read-only ,read-only
+                         :max-attempts ,max-attempts
+                         :success-message ,success-message
+                         :failure-message ,failure-message
+                         :init '(progn ,',setup ,@init)))
+                     (frame (&rest init)
+                       `(push (make-frame ,@init)
+                              (key-game-level-frames ,,level)))
+                     (intro (&rest init)
+                       `(setf (key-game-level-intro ,,level)
+                              (make-frame ,@init)))
+                     (outro (&rest init)
+                       `(setf (key-game-level-outro ,,level)
+                              (make-frame ,@init))))
+                  ,@frames
+                  (unless (key-game-level-outro ,level)
+                    (outro
+                     :mode fundamental-mode
+                     :read-only t
+                     :init (with-slots (description frames)
+                               (key-game-state-level (key-game-state))
+                             (insert "\n\nCongratulations!\n\nYou've completed "
+                                     description)
+                             (goto-char (point-min))))))
+                (with-slots (levels) ,',name
+                  (if (and (bound-and-true-p ,level-sym)
+                           (memq ,level-sym levels))
+                      (setcar (memq ,level-sym levels)
+                              (setq ,level-sym ,level))
+                    (push (setq ,level-sym ,level) levels))))))))))
 
 ;;;; Utility expressions:
+
+(defun key-game-state ()
+  "Get the value of the current state of `key-game'."
+  (symbol-value (intern (format "%s-state" key-game))))
 
 (defun key-game--post-command-function ()
   "React to the current win state of the current frame."
@@ -627,29 +620,28 @@ Or a challenge frame might look like this:
                            skip-command level)
         (key-game-state)
       (unless (or suspended (not frame) frame-complete)
-        (with-slots (sequence) frame
-          (cond
-           ((not sequence)
-            (setf frame-complete t
-                  frame-cleared t)
-            (unless (eq frame key-game--level-complete-frame)
-              (key-game--neutral)))
-           (skip-command (setf skip-command nil))
-           (t
-            (pcase (key-game--check-frame frame)
-              ('partial) ;; noop
-              ('t
-               (setf frame-complete t
-                     frame-cleared t)
-               (key-game--log-attempt frame attempts)
-               (when (eq (length (key-game-level-frames level))
-                         (length attempts))
-                 (key-game--log-score level attempts))
-               (key-game--success))
-              ('nil
-               (setf frame-complete t)
-               (key-game--log-attempt frame attempts)
-               (key-game--failure))))))))))
+        (cond
+         ((not (key-game-frame-sequence frame))
+          (setf frame-complete t
+                frame-cleared t)
+          (unless (eq frame (key-game-level-outro level))
+            (key-game--set-overlay 'neutral)))
+         (skip-command (setf skip-command nil))
+         (t
+          (pcase (key-game--check-frame frame)
+            ('partial) ;; noop
+            ('t
+             (setf frame-complete t
+                   frame-cleared t)
+             (key-game--log-attempt frame attempts)
+             (when (eq (length (key-game-level-frames level))
+                       (length attempts))
+               (key-game--log-score level attempts))
+             (key-game--set-overlay 'success))
+            ('nil
+             (setf frame-complete t)
+             (key-game--log-attempt frame attempts)
+             (key-game--set-overlay 'failure)))))))))
 
 (defun key-game--log-attempt (frame attempts)
   "Log an attempt for FRAME in ATTEMPTS."
@@ -701,17 +693,13 @@ If RANDOM is non-nil, choose randomly from unattempted frames."
 
 (defun key-game--draw-frame ()
   "Draw the current frame to the buffer."
-  (with-slots (level frame skip-command)
-      (key-game-state)
-    (with-slots (default-mode setup) level
-      (with-slots (mode read-only init) frame
-        (key-game--clear-buffer
-         (or (key-game--get-major-mode mode) default-mode))
-        (unless read-only (read-only-mode -1))
-        (setf skip-command t)
-        (let ((inhibit-read-only t))
-          (eval setup t)
-          (eval init t))))))
+  (with-slots (level frame skip-command) (key-game-state)
+    (with-slots (mode read-only init) frame
+      (key-game--clear-buffer mode)
+      (unless read-only (read-only-mode -1))
+      (setf skip-command t)
+      (let ((inhibit-read-only t))
+        (eval init)))))
 
 (defun key-game--lossage (n)
   "Get the N latest keys and commands."
@@ -742,7 +730,7 @@ member of the list."
            (unless (or (equal (car p) c)
                        (equal (cdr p) c))
              (throw 'mismatch t))
-         (pop c) ;; 'or keyword
+         (pop c) ;; `or' keyword
          (unless (or (member (car p) c)
                      (member (cdr p) c))
            (throw 'mismatch t)))))))
@@ -766,39 +754,42 @@ return `partial'.  Otherwise, return nil"
             (setq seq (butlast seq))))))
     nil))
 
-(defun key-game--neutral ()
-  "Put a success message in the overlay."
-  (with-slots (overlay) (key-game-state)
+(defun key-game--set-overlay (state)
+  "Set the overlay to STATE.
+
+STATE can be one of the following: `neutral', `success', `failure', or
+`level-complete', to display relevant commands for each state in the
+overlay.  Any other value for STATE will reset the overlay to show
+nothing."
+  (with-slots (level attempts overlay frame) (key-game-state)
     (move-overlay overlay (point-max) (point-max))
-    (overlay-put overlay 'after-string
-                 (substitute-command-keys
-                  "\n\n\nPress \\[key-game-continue] to continue."))))
-
-(defun key-game--success ()
-  "Create a success message and allow \\<key-game-mode-map>\\[key-game-continue]."
-  (with-slots (overlay frame) (key-game-state)
-    (let ((message (or (key-game-frame-success-message frame)
-                       (key-game-success-message (symbol-value key-game)))))
-      (move-overlay overlay (point-max) (point-max))
-      (overlay-put overlay 'after-string
-                   (substitute-command-keys
-                    (concat "\n\n\n" message
-                            " Press \\[key-game-continue] to continue."))))))
-
-(defun key-game--failure ()
-  "Create a failure message and allow \\<key-game-mode-map>\\[key-game-continue]."
-  (with-slots (attempts overlay frame) (key-game-state)
-    (with-slots ((default-failure-message failure-message) max-attempts)
-        (symbol-value key-game)
-      (let ((message (or (key-game-frame-failure-message frame)
-                         default-failure-message)))
-        (move-overlay overlay (point-max) (point-max))
-        (overlay-put overlay 'after-string
-                     (concat
-                      (substitute-command-keys
-                       (concat "\n\n\n" message
-                               " Press \\[key-game-continue] to try again."))
-                      (key-game--hint frame attempts max-attempts)))))))
+    (overlay-put
+     overlay 'after-string
+     (substitute-command-keys
+      (pcase state
+        ('neutral
+         "\n\n\nPress \\[key-game-continue] to continue.")
+        ('success
+         (concat "\n\n\n" (key-game-frame-success-message frame)
+                 " Press \\[key-game-continue] to continue."))
+        ('failure
+         (concat "\n\n\n" (key-game-frame-failure-message frame)
+                 " Press \\[key-game-continue] to try again."
+                 (key-game--hint frame attempts
+                                 (key-game-frame-max-attempts frame))))
+        ('level-complete
+         (concat
+          (with-slots (score frames) level
+            (if score
+                (format "\n\n\nScore: %d%%" (/ (* 100 (car score))
+                                             (length frames)))
+              ""))
+          "\n\n\nPress \\[key-game-continue] to "
+          (if (key-game--next-level level)
+              "continue to the next level."
+            "return to the main menu")
+          "\n\nPress \\[key-game-start-level] to restart this level."
+          "\n\nPress \\[key-game-menu] to return to the main menu.")))))))
 
 (defun key-game--hint (frame attempts max-attempts)
   "Get hints for FRAME using ATTEMPTS.

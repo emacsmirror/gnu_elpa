@@ -1,5 +1,18 @@
 # -*- mode: org -*-
 
+* 1.2.0
+
+- Add =outro= macro to key-game levels.
+
+  This will allow developers to replace the default end-of-level
+  frame.
+
+- Fully optionized
+
+  Frame options can override options defined in levels or the
+  key-game, everything that could be specified higher or lower in the
+  stack is now able to be.
+
 * 1.1.5
 
 - Allow mix of commands and key descriptions with =:sequence=

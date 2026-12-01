@@ -52,11 +52,9 @@
 ;; install termux-api from the pkg manager:
 ;;
 ;;     pkg install termux-api
-;;
-;; ***********
-;; * SUMMARY *
-;; ***********
-;;
+
+;;;; SUMMARY
+
 ;; Customize the "org-yaap" group in order to see all available
 ;; options.  By default, you will be notified for all scheduled
 ;; headings (`org-yaap-include-scheduled') and headings with a
@@ -65,11 +63,9 @@
 ;; on that date (`org-yaap-daily-alert').  If you don't mark a heading
 ;; as done, you will be repeatedly notified every 30 minutes after the
 ;; heading was due (`org-yaap-overdue-alerts').
-;;
-;; *******************************
-;; * DATE and TIME SPECIFICATION *
-;; *******************************
-;;
+
+;;;; DATE and TIME SPECIFICATION
+
 ;; The time and date can be specified together in either a `SCHEDULED'
 ;; or `DEADLINE' cookie:
 ;;
@@ -129,11 +125,9 @@
 ;; Every day you will be alerted at 7:30am (depending on
 ;; `org-yaap-alert-before' or "ALERT_BEFORE") with the type of workout
 ;; to do that day.
-;;
-;; ***************************
-;; * AS a BACKGROUND PROCESS *
-;; ***************************
-;;
+
+;;;; * AS a BACKGROUND PROCESS *
+
 ;; Look at the file `org-yaap-script' for a demonstration of how to
 ;; run `org-yaap' in a separate Emacs instance.  For example, to run
 ;; your script as a user systemd service, create a service file at
@@ -389,7 +383,8 @@ idle for `org-yaap-daemon-idle-time' seconds before checking."
   "Send any alerts that should be sent for current minute.
 Uses minute from TIMESTAMP if non-nil."
   (interactive)
-  (or timestamp (setq timestamp (org-timestamp-from-time nil t)))
+  (unless timestamp
+    (setq timestamp (org-timestamp-from-time nil t)))
   (org-map-entries
    (lambda ()
      (let ((heading (org-element-at-point)))
@@ -421,24 +416,24 @@ Uses minute from TIMESTAMP if non-nil."
         (deadline (org-element-property :deadline heading))
         due-dates)
     (when (org-yaap--check-heading heading)
-      (if (and org-yaap-include-scheduled scheduled) (push scheduled due-dates))
-      (if (and org-yaap-include-deadline deadline) (push deadline due-dates))
+      (when (and org-yaap-include-scheduled scheduled) (push scheduled due-dates))
+      (when (and org-yaap-include-deadline deadline) (push deadline due-dates))
       (catch 'should-alert
         (dolist (due due-dates)
           (org-yaap--normalize-due heading due timestamp)
           (if (org-element-property :hour-start due)
-              (let ((minutes-after (floor (/ (float-time
-                                              (time-subtract (org-timestamp-to-time timestamp)
-                                                             (org-timestamp-to-time due)))
-                                             60))))
+              (let ((minutes-after (floor (float-time
+                                           (time-subtract (org-timestamp-to-time timestamp)
+                                                          (org-timestamp-to-time due)))
+                                          60)))
                 (if (or (member minutes-after (org-yaap--get-alerts heading))
                         (and (> minutes-after 0)
                              org-yaap-exclude-done
                              (not (eq 'diary (org-element-property :type due)))
-                             (if-let ((overdue-interval (org-yaap--overdue-interval heading)))
+                             (if-let* ((overdue-interval (org-yaap--overdue-interval heading)))
                                  (= 0 (% minutes-after overdue-interval)))))
                     (throw 'should-alert t)))
-            (if-let ((daily-alert (org-yaap--daily-alert heading)))
+            (if-let* ((daily-alert (org-yaap--daily-alert heading)))
                 (and (= (car daily-alert) (org-element-property :hour-start timestamp))
                      (= (cadr daily-alert) (org-element-property :minute-start timestamp))
                      (>= (org-element-property :year-start timestamp) (org-element-property :year-start due))
@@ -479,32 +474,32 @@ PARAMS are described in `org-yaap--alert'."
      :on-action (lambda (id key)
                   (notifications-close-notification id)
                   (if-let*
-                      ((marker (plist-get params :marker))
-                       (buffer (marker-buffer marker))
-                       ((or (and (buffer-live-p buffer)
-                                 (switch-to-buffer buffer))
-                            (and (buffer-file-name buffer)
-                                 (find-file (buffer-file-name buffer))))))
-                      (progn
-                        (goto-char (marker-position marker))
-                        (org-reveal)
-                        (when (member key org-todo-keywords-1)
-                          (org-todo key)
-                          (when org-yaap-save-buffer
-                            (save-buffer)))
-                        (when (or (and
-                                   (member key org-not-done-keywords)
-                                   (or (null org-yaap-todo-keywords-only)
-                                       (member key org-yaap-todo-keywords-only)))
-                                  persistent)
-                          (run-with-timer
-                           0 nil
-                           (lambda () (apply #'org-yaap--alert-dbus heading params)))))
-                    (notifications-notify
-                     :title "Org yaap - Error!"
-                     :body (concat "Could not open the heading: "
-                                   (org-yaap--heading-title heading))
-                     :urgency 'critical)))
+                   ((marker (plist-get params :marker))
+                    (buffer (marker-buffer marker))
+                    ((or (and (buffer-live-p buffer)
+                              (switch-to-buffer buffer))
+                         (and (buffer-file-name buffer)
+                              (find-file (buffer-file-name buffer))))))
+                   (progn
+                     (goto-char (marker-position marker))
+                     (org-reveal)
+                     (when (member key org-todo-keywords-1)
+                       (org-todo key)
+                       (when org-yaap-save-buffer
+                         (save-buffer)))
+                     (when (or (and
+                                (member key org-not-done-keywords)
+                                (or (null org-yaap-todo-keywords-only)
+                                    (member key org-yaap-todo-keywords-only)))
+                               persistent)
+                       (run-with-timer
+                        0 nil
+                        (lambda () (apply #'org-yaap--alert-dbus heading params)))))
+                   (notifications-notify
+                    :title "Org yaap - Error!"
+                    :body (concat "Could not open the heading: "
+                                  (org-yaap--heading-title heading))
+                    :urgency 'critical)))
      :timeout (if persistent 0 (org-yaap--timeout heading))
      :replaces-id (if (or persistent (plist-get params :replace))
                       org-yaap-persistent-alert-id))))
@@ -524,9 +519,9 @@ PARAMS are described in `org-yaap--alert'."
                          (org-yaap--alert-title heading))
            "--content" (org-yaap--heading-title heading)
            (append
-            (if persistent '("--ongoing"))
+            (and persistent '("--ongoing"))
             (list "--id" id)
-            (when-let ((priority (org-yaap--severity heading)))
+            (when-let* ((priority (org-yaap--severity heading)))
               (cond
                ((string= priority "critical") '("--priority" "max"))
                ((string= priority "normal") '("--priority" "default"))
@@ -603,7 +598,7 @@ notification."
 (defun org-yaap--get-alerts (heading)
   "Get all alerts relative to the due time for HEADING."
   (append
-   (if-let ((alert-before (org-element-property :ALERT_BEFORE heading)))
+   (if-let* ((alert-before (org-element-property :ALERT_BEFORE heading)))
        (if (not (string= "nil" alert-before))
            (mapcar
             (lambda (a) (- (string-to-number a)))
@@ -612,7 +607,7 @@ notification."
          (if (listp org-yaap-alert-before)
              (mapcar #'- org-yaap-alert-before)
            (list (- org-yaap-alert-before)))))
-   (if-let ((overdue-alerts (org-element-property :ALERT_OVERDUE heading)))
+   (if-let* ((overdue-alerts (org-element-property :ALERT_OVERDUE heading)))
        (if (and (not (string= "nil" overdue-alerts))
                 (> (length (split-string overdue-alerts)) 1))
            (mapcar #'string-to-number (split-string overdue-alerts)))
@@ -681,13 +676,13 @@ minute-start properties of DUE accordingly."
 
 (defun org-yaap--severity (heading)
   "Get the severity of alerts for HEADING."
-  (if-let ((prop (org-element-property :ALERT_SEVERITY heading)))
+  (if-let* ((prop (org-element-property :ALERT_SEVERITY heading)))
       (intern prop)
     org-yaap-alert-severity))
 
 (defun org-yaap--timeout (heading)
   "Get the timeout of alerts for HEADING."
-  (if-let ((prop (org-element-property :ALERT_TIMEOUT heading)))
+  (if-let* ((prop (org-element-property :ALERT_TIMEOUT heading)))
       (string-to-number prop)
     org-yaap-alert-timeout))
 
@@ -699,34 +694,33 @@ minute-start properties of DUE accordingly."
   "Strip links from the title of HEADING."
   (with-temp-buffer
     (let ((title (org-element-property :title heading)))
-      (if (listp title)
-          (if (stringp (car title))
-              (setq title (car title))
-            (setq title (caddar title))))
+      (when (listp title)
+        (setq title (if (stringp (car title))
+			                  (car title)
+		                  (caddar title))))
       (insert (substring-no-properties title)))
     (goto-char (point-min))
     (while (re-search-forward org-link-bracket-re nil t)
       (let ((desc (match-string-no-properties 2)))
-        (delete-region (match-beginning 0) (match-end 0))
-        (insert desc)))
+        (replace-match desc)))
     (buffer-string)))
 
 (defun org-yaap--overdue-interval (heading)
   "Get the overdue alert interval for HEADING, if enabled."
-  (if-let ((prop (org-element-property :ALERT_OVERDUE heading)))
-      (if (and (not (string= "nil" prop))
-               (= 1 (length (split-string prop))))
-          (string-to-number prop))
-    (if (numberp org-yaap-overdue-alerts)
-        org-yaap-overdue-alerts)))
+  (if-let* ((prop (org-element-property :ALERT_OVERDUE heading)))
+      (when (and (not (string= "nil" prop))
+		             (= 1 (length (split-string prop))))
+        (string-to-number prop))
+    (when (numberp org-yaap-overdue-alerts)
+      org-yaap-overdue-alerts)))
 
 (defun org-yaap--daily-alert (heading)
   "Get the daily alert time for HEADING, if enabled."
-  (if-let ((prop (org-element-property :ALERT_TIME heading)))
-      (if (not (string= "nil" prop))
-          (if (= 1 (length (split-string prop)))
-              (list (string-to-number prop) 0)
-            (mapcar #'string-to-number (split-string prop))))
+  (if-let* ((prop (org-element-property :ALERT_TIME heading)))
+      (unless (string= "nil" prop)
+        (if (= 1 (length (split-string prop)))
+            (list (string-to-number prop) 0)
+          (mapcar #'string-to-number (split-string prop))))
     (if (numberp org-yaap-daily-alert)
         (list org-yaap-daily-alert 0)
       org-yaap-daily-alert)))

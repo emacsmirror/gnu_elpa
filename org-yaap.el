@@ -326,7 +326,11 @@ other todo keywords as space allows."
 (defvar org-yaap-daemon-timer nil "Current timer for org-yaap.")
 
 (defconst org-yaap-persistent-alert-id 599095367
-  "The notification id for a persistent alert.")
+  "The notification id for a persistent alert.
+
+This value should stay constant and is used to control persistent
+notifications.  Changing it will have no effect unless the id conflicts
+with another notification.")
 
 ;;;; org-yaap mode
 

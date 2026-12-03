@@ -34505,6 +34505,18 @@ msgid ""
 "will write an expression into your @file{.emacs} file.  It will look like "
 "this:"
 msgstr ""
+"en ontdek dat de groep voor het editen van tekstbestanden "
+"@samp{Text} heet. Betreedt de groep door te klikken of door "
+"@key{RET} er op te typen. Text Mode Hook is een van de leden van de "
+"groep, klik aan de linkerkant op de driehoekige button (of op de "
+"@samp{Show Value} button die deze op alleen-tekst terminals "
+"vervangt) om zijn diverse opties te zien. Nu kun je op een van de "
+"opties klikken (of @key{RET} typen waarneer je op een alleen-tekst "
+"terminal werkt), zoals @code{turn-on-auto-fill}, om een waarde te "
+"zetten of te resetten. Nadat je op de @samp{State} button klikt (of "
+"@key{RET} typt) en @samp{Save for Future Sessions} selecteert, "
+"schijft Emacs een expressie in je @file{.emacs} bestand. Deze ziet "
+"er zo uit:"
 
 #. type: group
 #: emacs-lisp-intro.texi:16601
@@ -34624,7 +34636,7 @@ msgid ""
 "In any event, the values are always set in your initialization file, which "
 "is usually called @file{.emacs}."
 msgstr ""
-"Zolang je onthoudt elke waarden gezet zijn, heb je geen problemen. De "
+"Zolang je onthoudt welke waarden gezet zijn, heb je geen problemen. De "
 "waarden zijn in elk geval in je initialisatiebestand gezet, dat meestal "
 "@file{.emacs} heet. "
 
@@ -34659,7 +34671,7 @@ msgid ""
 "can change it; the value set is a variable; but please do not.)"
 msgstr ""
 "Overigens om meer compleet te zijn inzake de defines: @code{debsubst} "
-"definieert een inline functie. De systax is net als die van @code{defun}. "
+"definieert een inline functie. De syntax is net als die van @code{defun}. "
 "@code{defconst} definieert een symbool als een constante. Het doel is dat "
 "zowel programma's als gebruikers nooit aan waarde wijzigen die gezet is met "
 "@code{defconst}. (Je kunt het wijzigen, de waarde is gezet als een "
@@ -34838,7 +34850,7 @@ msgstr ""
 #: emacs-lisp-intro.texi:16749
 #, no-wrap
 msgid "Text and Auto Fill Mode"
-msgstr ""
+msgstr "Text en Auto Fill Mode"
 
 #. type: Plain text
 #: emacs-lisp-intro.texi:16759
@@ -35082,9 +35094,9 @@ msgid ""
 "file, unless the file name extension, a first non-blank line, or local "
 "variables to tell Emacs otherwise."
 msgstr ""
-"In het kort, de eerste regel zort dat Emacs in Text mode gaat wanneer je een "
+"In het kort, de eerste regel zorgt dat Emacs in Text mode gaat wanneer je een "
 "bestand bewerkt, tenzij de bestandnaam extensie, de eerste niet-lege regel "
-"of lokale variabelen Emacs anders zeggen."
+"of lokale variabelen Emacs anders vertellen."
 
 #. type: Plain text
 #: emacs-lisp-intro.texi:16861
@@ -35735,7 +35747,7 @@ msgstr ""
 "dit commando vaak en geef de voorkeur aan het typen van drie toestaanslagen "
 "@kbd{C-c C-c g} in plaast van zes aanslagen @kbd{@@ g r o u p}. "
 "(@samp{@@group} en het bijbehorende @samp{@@end group} zijn commando's die "
-"alle omsloten tekst bij elkaar op een bladzijdeh houdt. Veel meerregelige "
+"alle omsloten tekst bij elkaar op een bladzijde houdt. Veel meerregelige "
 "voorbeelden in dit boek zijn omgeven door @samp{@@group @dots{} @@end "
 "group}.)"
 
@@ -36037,7 +36049,7 @@ msgid ""
 msgstr ""
 "Emacs start sneller met autoloaded functies omdat hun libraries niet meteen "
 "geladen worden, maar je moet iets langer wachten wanneer je zo'n functie "
-"voor het eerst gebruikt, terwijl het bestand waar het in staat is "
+"voor het eerst gebruikt, totdat het bestand waar het in staat is "
 "geëvalueerd."
 
 #. type: Plain text
@@ -37141,7 +37153,7 @@ msgid ""
 "The GNU Emacs Lisp Reference Manual}, for more information."
 msgstr ""
 "@xref{Text Properties, , Text Properties, elisp, The GNU Emacs Lisp "
-"Reference Manual}, en zi @ref{Mode Line Format, , Mode Line Format, elisp, "
+"Reference Manual}, en @ref{Mode Line Format, , Mode Line Format, elisp, "
 "The GNU Emacs Lisp Reference Manual}, voor meer informatie."
 
 #. type: Plain text

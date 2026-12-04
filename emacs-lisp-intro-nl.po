@@ -37649,7 +37649,7 @@ msgstr ""
 #. type: Plain text
 #: emacs-lisp-intro.texi:18098
 msgid "Eventually, the buffer will look like this:"
-msgstr "Uiteindelijk ziet het buffer zer zo uit:"
+msgstr "Uiteindelijk ziet het buffer er zo uit:"
 
 #. type: group
 #: emacs-lisp-intro.texi:18106
@@ -37779,7 +37779,7 @@ msgid ""
 "quit}) by setting the variable @code{debug-on-quit} to @code{t}.  This is "
 "useful for debugging infinite loops."
 msgstr ""
-"Je kunt steeds wanneer @kbd{C-g} (@code{keyboard-quit}) typt @code{debug} "
+"Je kunt steeds wanneer je @kbd{C-g} (@code{keyboard-quit}) typt @code{debug} "
 "starten door de variabele @code{debug-on-quit} op @code{t} te zetten. Dit is "
 "zinvol om oneindige loops te debuggen."
 
@@ -37928,7 +37928,7 @@ msgid ""
 msgstr ""
 "Echter, om deze functiedefinitie voor Edebug voor te bereiden, moet je eerst "
 "de code @dfn{instrumenteren} met een ander commando. Je doet dit door de "
-"cursors in of direct achter de definitie te plaatsen en dan het volgende te "
+"cursor in of direct achter de definitie te plaatsen en dan het volgende te "
 "typen:"
 
 #. type: smallexample

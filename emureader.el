@@ -575,7 +575,9 @@ AMOUNT defaults to 1."
 AMOUNT defaults to 1."
   (interactive "p")
   (or amount (setq amount 1))
-  (when (and (= 0 (emureader-scroll-down amount))
+  (when (and (= 0 (ceiling ; At the end of the page, the scroll is not
+			   ; calculated as a perfect 0.
+		   (emureader-scroll-down amount)))
 	     (emureader--non-queue-next-page)) ; if succeeds
     (emureader--set-window-vscroll nil 0)))
 

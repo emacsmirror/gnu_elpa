@@ -458,7 +458,10 @@ not return the actual horizontal scroll value; for that, see
   "Center the document with respect to WINDOW.
 
 WINDOW must be a valid window and defaults to the selected one."
-  (when-let* ((overlay (emureader-current-doc-overlay window))
+  (when-let* ((emureader-window-p
+	       (with-current-buffer (window-buffer window)
+		 (derived-mode-p 'emureader-mode)))
+	      (overlay (emureader-current-doc-overlay window))
               (_ (overlayp overlay))
 	      (window-width (window-body-width window t))
               (doc-image-width (car (emureader--get-current-doc-image-size window)))

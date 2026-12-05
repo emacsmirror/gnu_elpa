@@ -938,6 +938,13 @@ and ensures a valid overlay exists if the new buffer is a emureader buffer."
   "<remap> <mouse-save-then-kill>" #'emureader-mouse-select-window
   "<remap> <mouse-secondary-save-then-kill>" #'emureader-mouse-select-window)
 
+(defun emureader--valid-buffer-file-p ()
+  "Return non-nil if `current-buffer' refers to a valid file for emureader."
+  (and buffer-file-name
+       (file-exists-p buffer-file-name)
+       (file-regular-p buffer-file-name)
+       (file-readable-p buffer-file-name)))
+
 ;;;###autoload
 (define-derived-mode emureader-mode special-mode "EμReader"
   "Major mode for viewing documents in The EMuReader.
@@ -953,10 +960,11 @@ Keybindings:
   ;; things which expect the document to have already rendered should
   ;; be called from here instead of the body.
   :after-hook
-  ;; We don't render if the module is not available.
-  ;; `emureader--post-build' will take care of rerunning the mode once
-  ;; the build is done.
-  (when (emureader--module-available-p)
+  ;; We don't render if the module is not available, or if the buffer
+  ;; file is not valid.  `emureader--post-build' will take care of
+  ;; rerunning the mode once the build is done.
+  (when (and (emureader--module-available-p)
+	     (emureader--valid-buffer-file-p))
     (unless (bound-and-true-p
 	     emureader-current-doc-render-status)
       (emureader--render-buffer))
@@ -964,10 +972,7 @@ Keybindings:
 
   (emureader-ensure-module)
 
-  (unless (and buffer-file-name
-	       (file-exists-p buffer-file-name)
-	       (file-regular-p buffer-file-name)
-	       (file-readable-p buffer-file-name))
+  (unless (emureader--valid-buffer-file-p)
     (message "EMuReader did not open the document: %s is not a valid file"
              (or buffer-file-name "<no file>")))
 
@@ -983,7 +988,8 @@ Keybindings:
   (auto-revert-mode 1)
 
   ;; We also avoid setting these until the module is loaded.
-  (when (emureader--module-available-p)
+  (when (and (emureader--module-available-p)
+	     (emureader--valid-buffer-file-p))
     (setq-local revert-buffer-function #'emureader--non-queue-refresh-doc-buffer)
 
     ;; Disable `pixel-scroll-precision-mode' locally because it doesn't

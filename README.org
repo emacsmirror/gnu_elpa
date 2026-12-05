@@ -1,6 +1,7 @@
 #+TITLE: EμReader
 #+AUTHOR: Divya Ranjan Pattanaik
 #+AUTHOR: Tushar
+#+AUTHOR: Arash Esbati
 #+OPTIONS: toc:nil
 
 #+begin_src org :exports none

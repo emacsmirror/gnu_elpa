@@ -25,6 +25,8 @@ Tushar <tusharhero@sdf.org>:
 Li Xin <teeoius@proton.me>:
 - fixed a bug in pthread’s missed signals (PR #163).
 
+Arash Esbati <arash@gnu.org>:
+- Added Windows instructions in README.org
 
 * Other Contributions (Not Legally Significant)
 
@@ -54,8 +56,12 @@ eugeneandrienko <evg.andrienko@gmail.com> (Codeberg user evgandr):
 
 hrdl <git@hrdl.eu> (Codeberg user hrdl):
 
-- fixed scaling issues due to clamped resolution (PR #200).
-- fixed scaling issues due to stale window state (PR #201).
+- fixed scaling issues due to clamped resolution in emureader.el (PR #200).
+- fixed scaling issues due to stale window state in emureader.el (PR #201).
+
+Timo Myyrä <timo.myyra@bittivirhe.fi> (Codeberg user zmyrgel):
+
+- added OpenBSD support in Makefile (PR #211).
 
 * highlighting settings
 # Local Variables:

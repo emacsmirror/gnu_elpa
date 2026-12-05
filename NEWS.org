@@ -2,6 +2,25 @@
 See =(info "(standards) NEWS File")=. User facing changes per release
 are to be recorded here.
 
+* Version 0.4.1
+** Dark mode
+- Fix =emureader-dark-mode= when reloading buffer: Now it doesn't revert
+  to light mode again.
+- Add =emureader-global-dark-mode= to enable dark mode on all emureader
+  buffers.
+
+** Build
+- Now =emureader-build= command *always* rebuilds the module.
+- Fix issues with =emureader-open-doc= when the module is not available.
+  Now it also automatically builds the module for the user.
+- Add OpenBSD support.
+- Add MS Windows support again.
+
+** Other
+- Stop disabling =blink-cursor-mode= globally.
+- Fix navigation bug where it would take two
+  =emureader-scroll-down-or-next-page= invocations to switch pages.
+
 * Version 0.4.0
 - Rename to EMuReader.
 - Per window pages, zooming, etc. support, which means that it is now

@@ -38556,7 +38556,7 @@ msgstr "\\\\(\\\\(\\\\w+\\\\)\\\\W*\\\\)\\\\1\n"
 #. type: Plain text
 #: emacs-lisp-intro.texi:18540
 msgid "Again, not useful."
-msgstr "Opnieuw, niet nuttig"
+msgstr "Opnieuw, niet nuttig."
 
 #. type: Plain text
 #: emacs-lisp-intro.texi:18545
@@ -38751,6 +38751,13 @@ msgid ""
 "ring-save}) command.  You must mark each line for this command to succeed, "
 "but it does not matter at which end you put point or mark.)"
 msgstr ""
+"(In een read-only buffer zoals het @file{*info*} buffer verwijdert "
+"het kill commando @kbd{C-k} (@code{kill-line}) geen tekst, maar "
+"kopieert die naar de killring. De machine kan naar je beepen. "
+"Anders, voor stilte, kun je de region van elke regel met het "
+"@kbd{M-w} (@code{kill-ring-save}) commando kopiëren. Je moet elke "
+"regel markeren om dit commando te succesvol uit te voeren, maar het "
+"is niet belangrijk aan welk uiteinde je point of mark zet.)"
 
 #. type: Plain text
 #: emacs-lisp-intro.texi:18649

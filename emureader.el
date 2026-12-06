@@ -67,9 +67,7 @@
 		     (with-current-buffer buff
 		       (emureader-mode)))
 		   (match-buffers '(major-mode . emureader-mode))))
-    (message "emureader: module build failed, see *emureader-module-compilation*")
-    (mapc #'kill-buffer (match-buffers '(major-mode . emureader-mode)))
-    (switch-to-buffer comp-buffer)))
+    (message "emureader: module build failed, see *emureader-module-compilation*")))
 
 ;;;###autoload
 (defun emureader-build ()

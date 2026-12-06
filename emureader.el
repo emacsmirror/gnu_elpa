@@ -59,7 +59,7 @@
   "Return non-nil if the dynamic module exists in `emureader-directory'."
   (file-exists-p emureader-module))
 
-(defun emureader--post-build (comp-buffer status)
+(defun emureader--post-build (_comp-buffer status)
   "Load the module if the build in COMP-BUFFER finished successfully, per STATUS."
   (if (string-prefix-p "finished" status)
       (progn (emureader--load-module)

@@ -314,8 +314,8 @@ other file format will simply not show up as a candidate."
 
 WINDOW must be a valid window and defaults to the selected one."
   (let* ((cdr-image (cdr (overlay-get (emureader-current-doc-overlay window) 'display)))
-	 (width (plist-get cdr-image :width))
-	 (height (plist-get cdr-image :height)))
+	 (width (plist-get cdr-image :data-width))
+	 (height (plist-get cdr-image :data-height)))
     (cons width height)))
 
 (defun emureader-doc-scale-page (factor)

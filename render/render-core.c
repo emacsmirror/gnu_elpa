@@ -94,9 +94,8 @@ load_page_dl(DocState *state, DocPage *dp)
  * Thread function to render a page and encode it as a PNM image.
  *
  * Uses the page's display list to generate a pixmap, optionally inverts
- * and gamma-corrects it, then encodes it to PNM and stores it in
- * `cp->img_data'. Updates image dimensions and status, and signals
- * completion via a condition variable.
+ * and gamma-corrects it, then  stores in `cp->pixels'. Finally signals that
+ * the page is ready, via a conditional variable.
  *
  * @param arg  Pointer to DrawThreadArgs (contains DocState and CachedPage).
  * Return:     NULL (result is stored in CachedPage).
@@ -105,137 +104,119 @@ load_page_dl(DocState *state, DocPage *dp)
 void *
 draw_page_thread(void *arg)
 {
-    DrawThreadArgs *args = arg;
-    if (!args)
-        return NULL;
+	DrawThreadArgs *args = arg;
+	if (!args)
+		return NULL;
 
-    DocState *doc_state = args->doc_state;
-    EmacsWinState *win_state = args->win_state;
-    CachedPage *cp = args->cp;
-    DocPage *dp = args->dp;
+	DocState *doc_state = args->doc_state;
+	EmacsWinState *win_state = args->win_state;
+	CachedPage *cp = args->cp;
+	DocPage *dp = args->dp;
 
-    fz_context *ctx = NULL;
-    fz_pixmap *pixmap = NULL;
-    fz_buffer *buf = NULL;
-    fz_output *out = NULL;
-    char *img_data = NULL;
+	fz_context *ctx = NULL;
+	fz_pixmap *pixmap = NULL;
+	fz_device *dev = NULL;
+	uint32_t *pixels = NULL;
+	size_t img_size = 0;
+	int pix_w = 0, pix_h = 0;
+	bool render_ok = false;
 
-    int imgw = 0, imgh = 0;
-    bool render_ok = false;
+	if (!doc_state || !win_state || !cp || !dp)
+		goto cleanup;
 
-    if (!doc_state || !win_state || !cp || !dp)
-        goto cleanup;
+	/* If the document is being reloaded/closed, or the window is closing,
+	   abort this job safely. */
+	if (doc_state->is_reloading || win_state->closing)
+		goto cleanup;
 
-    /* If the document is being reloaded/closed, or the window is closing,
-       abort this job safely. */
-    if (doc_state->is_reloading || win_state->closing)
-        goto cleanup;
+	/* If the page isn't ready then parse/load it. */
+	if (!dp->ready)
+		load_page_dl(doc_state, dp);
 
-    /* If the page isn't ready then parse/load it. */
-    if (!dp->ready)
-        load_page_dl(doc_state, dp);
+	if (!dp->ready || !dp->display_list)
+		goto cleanup;
 
-    if (!dp->ready || !dp->display_list)
-        goto cleanup;
+	ctx = fz_clone_context(doc_state->ctx);
+	if (!ctx)
+		goto cleanup;
 
-    ctx = fz_clone_context(doc_state->ctx);
-    if (!ctx)
-        goto cleanup;
+	float frame_scale = doc_state->frame_scale;
+	if (frame_scale <= 0.0f)
+		frame_scale = 1.0f;
 
-    float frame_scale = doc_state->frame_scale;
-    if (frame_scale <= 0.0f)
-        frame_scale = 1.0f;
+	fz_matrix ctm = fz_transform_page(
+					  dp->bbox, win_state->resolution / frame_scale, win_state->rotate);
 
-    fz_matrix ctm = fz_transform_page(
-        dp->bbox, win_state->resolution, win_state->rotate);
+	fz_try(ctx)
+		{
+			fz_irect bbox = fz_round_rect(fz_transform_rect(fz_bound_display_list(ctx, dp->display_list), ctm));
+			pix_w = bbox.x1 - bbox.x0;
+			pix_h = bbox.y1 - bbox.y0;
+			img_size = (size_t)pix_w * (size_t)pix_h * 4;
+			pixels = malloc(img_size);
+			if (!pixels)
+				fz_throw(ctx, FZ_ERROR_SYSTEM, "out of memory");
 
-    fz_try(ctx)
-        {
-            pixmap = fz_new_pixmap_from_display_list(
-                ctx, dp->display_list, ctm, fz_device_rgb(ctx), 0);
+			pixmap = fz_new_pixmap_with_bbox_and_data(ctx, fz_device_bgr(ctx), bbox,
+								  NULL, 1, (unsigned char *)pixels);
+			fz_clear_pixmap_with_value(ctx, pixmap, 0xff);
 
-            if (doc_state->invert)
-                {
-                    fz_invert_pixmap_luminance(ctx, pixmap);
-                    fz_gamma_pixmap(ctx, pixmap, 1 / 1.4f);
-                }
+			// Run the display list
+			dev = fz_new_draw_device(ctx, fz_identity, pixmap);
+			fz_run_display_list(ctx, dp->display_list, dev, ctm, fz_infinite_rect, NULL);
+			fz_close_device(ctx, dev);
 
-            imgw = (int)(fz_pixmap_width(ctx, pixmap) / frame_scale);
-            imgh = (int)(fz_pixmap_height(ctx, pixmap) / frame_scale);
+			if (doc_state->invert)
+				{
+					fz_invert_pixmap_luminance(ctx, pixmap);
+					fz_gamma_pixmap(ctx, pixmap, 1 / 1.4f);
+				}
+			render_ok = true;
+		}
+	fz_always(ctx)
+		{
+			fz_drop_device(ctx, dev);
+			fz_drop_pixmap(ctx, pixmap);
+		}
+	fz_catch(ctx)
+		{
+			render_ok = false;
+		}
 
-            buf = fz_new_buffer(ctx, 1024);
-            out = fz_new_output_with_buffer(ctx, buf);
-            fz_write_pixmap_as_pnm(ctx, out, pixmap);
+	if (!render_ok)
+		goto cleanup;
 
-            render_ok = true;
-        }
-    fz_always(ctx)
-        {
-            if (pixmap)
-                {
-                    fz_drop_pixmap(ctx, pixmap);
-                    pixmap = NULL;
-                }
+	/* If the slot was invalidated while we were rendering, its status will
+	   no longer be PAGE_STATUS_RENDERING. In that case, discard the result. */
+	pthread_mutex_lock(&cp->mutex);
+	if (cp->status == PAGE_STATUS_RENDERING)
+		{
+			free(cp->pixels);
+			cp->pixels = pixels;
+			pixels = NULL;
+			cp->img_size = img_size;
+			cp->imgw = pix_w;
+			cp->imgh = pix_h;
+			cp->status = PAGE_STATUS_READY;
+			pthread_cond_signal(&cp->cond);
+		}
+	pthread_mutex_unlock(&cp->mutex);
 
-            if (out)
-                {
-                    fz_close_output(ctx, out);
-                    fz_drop_output(ctx, out);
-                    out = NULL;
-                }
-        }
-    fz_catch(ctx)
-        {
-            render_ok = false;
-        }
+ cleanup:
+	free(pixels);
+	if (ctx)
+		fz_drop_context(ctx);
+	if (dp)
+		release_doc_page(doc_state, dp);
+	if (cp && doc_state && win_state && !render_ok)
+		mark_cp_error_if_rendering(cp);
+	if (doc_state)
+		atomic_fetch_sub(&doc_state->active_jobs, 1);
+	if (win_state)
+		atomic_fetch_sub(&win_state->active_jobs, 1);
 
-    if (!render_ok || !buf || imgw <= 0 || imgh <= 0)
-        goto cleanup;
-
-    size_t img_size = buf->len;
-    img_data = malloc(img_size);
-
-    if (!img_data)
-        goto cleanup;
-
-    memcpy(img_data, buf->data, img_size);
-
-    /* If the slot was invalidated while we were rendering, its status will
-       no longer be PAGE_STATUS_RENDERING. In that case, discard the result. */
-    pthread_mutex_lock(&cp->mutex);
-
-    if (cp->status == PAGE_STATUS_RENDERING)
-        {
-            free(cp->img_data);
-            cp->img_data = img_data;
-            cp->img_size = img_size;
-            cp->imgw = imgw;
-            cp->imgh = imgh;
-            cp->status = PAGE_STATUS_READY;
-            img_data = NULL;
-
-            pthread_cond_signal(&cp->cond);
-        }
-
-    pthread_mutex_unlock(&cp->mutex);
-
-cleanup:
-    free(img_data);
-    if (buf)
-        fz_drop_buffer(ctx, buf);
-    if (ctx)
-        fz_drop_context(ctx);
-    if (dp)
-        release_doc_page(doc_state, dp);
-    if (cp && doc_state && win_state && !render_ok)
-        mark_cp_error_if_rendering(cp);
-    if (doc_state)
-        atomic_fetch_sub(&doc_state->active_jobs, 1);
-    if (win_state)
-        atomic_fetch_sub(&win_state->active_jobs, 1);
-
-    free(args);
-    return NULL;
+	free(args);
+	return NULL;
 }
 
 /**
@@ -297,7 +278,7 @@ build_cache_window(DocState *doc_state, EmacsWinState *win_state, int n)
 					int old_page_num = cp->page_num;
 					bool reusable = (old_page_num == idx &&
 							 cp->status == PAGE_STATUS_READY &&
-							 cp->img_data != NULL);
+							 cp->pixels != NULL);
 					pthread_mutex_unlock(&cp->mutex);
 
 					if (reusable)

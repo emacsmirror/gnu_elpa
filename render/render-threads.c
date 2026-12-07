@@ -305,7 +305,7 @@ wait_for_cached_page(CachedPage *cp)
 		}
 
 	bool ok = (cp->status == PAGE_STATUS_READY &&
-		   cp->img_data != NULL &&
+		   cp->pixels != NULL &&
 		   cp->img_size > 0);
 
 	pthread_mutex_unlock(&cp->mutex);

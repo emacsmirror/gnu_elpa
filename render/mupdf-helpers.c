@@ -247,8 +247,8 @@ free_cache_window(EmacsWinState *win_state)
 			cp->page_num = -1;
 			cp->status = PAGE_STATUS_EMPTY;
 
-			free(cp->img_data);
-			cp->img_data = NULL;
+			free(cp->pixels);
+			cp->pixels = NULL;
 			cp->img_size = 0;
 			cp->imgw = 0;
 			cp->imgh = 0;
@@ -334,8 +334,8 @@ clear_cp(CachedPage *cp)
 	if (!cp) return;
 	pthread_mutex_lock(&cp->mutex);
 	cp->status = PAGE_STATUS_EMPTY;
-	free(cp->img_data);
-	cp->img_data = NULL;
+	free(cp->pixels);
+	cp->pixels = NULL;
 	cp->img_size = 0;
 	cp->imgw = 0;
 	cp->imgh = 0;
@@ -356,8 +356,8 @@ clear_cp_and_release(DocState *doc_state, CachedPage *cp)
 	old_page_num = cp->page_num;
 	cp->page_num = -1;
 	cp->status = PAGE_STATUS_EMPTY;
-	free(cp->img_data);
-	cp->img_data = NULL;
+	free(cp->pixels);
+	cp->pixels = NULL;
 	cp->img_size = 0;
 	cp->imgw = 0;
 	cp->imgh = 0;

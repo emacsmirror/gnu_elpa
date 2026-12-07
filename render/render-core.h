@@ -102,7 +102,7 @@ typedef struct
 {
 	int page_num;
 	int imgw, imgh;
-	char *img_data;
+	uint32_t *pixels;
 	size_t img_size;
 	PageStatus status;
 	pthread_mutex_t mutex;

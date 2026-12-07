@@ -364,6 +364,29 @@ init_overlay(emacs_env *env, emacs_value window)
 		     env, env->intern(env, "set-window-parameter"), 3,
 		     (emacs_value[]){ window, env->intern(env, "overlay"), overlay });
 
+	emacs_value sym
+		= env->funcall(env, env->intern(env, "gensym"), 0, NULL);
+
+	// Initalize an empty canvas
+	emacs_value canvas_args[11] = { env->intern(env, "image"),
+					env->intern(env, ":type"),
+					env->intern(env, "canvas"),
+					env->intern(env, ":data-width"),
+					env->make_integer(env, 1),
+					env->intern(env, ":data-height"),
+					env->make_integer(env, 1),
+					env->intern(env, ":id"),
+					sym,
+					env->intern(env, ":scale"),
+					env->make_float(env, 1.0) };
+
+	emacs_value canvas
+		= env->funcall(env, env->intern(env, "list"), 11, canvas_args);
+
+	emacs_value overlay_args[3]
+		= { overlay, env->intern(env, "display"), canvas };
+	env->funcall(env, env->intern(env, "overlay-put"), 3, overlay_args);
+
 	return overlay;
 }
 

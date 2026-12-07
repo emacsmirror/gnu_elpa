@@ -26,6 +26,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#define EMACS_SYM(x) ((env)->intern((env), (x)))
 #define EMACS_NIL env->intern(env, "nil")
 #define EMACS_T env->intern(env, "t")
 #define EMACS_CURR_WIN							\

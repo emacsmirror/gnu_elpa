@@ -395,3 +395,21 @@ mark_cp_error_if_rendering(CachedPage *cp)
 		}
 	pthread_mutex_unlock(&cp->mutex);
 }
+
+/* Premultiply BGRA data from MuPDF's pixmap to make it suitable for
+ARGB32 canvas */
+void
+pixmap_premultiply(fz_pixmap *pixmap)
+{
+	uint8_t *p = pixmap->samples;
+	int n = pixmap->w * pixmap->h;
+	for (int i = 0; i < n; i++, p += 4)
+		{
+			uint8_t a = p[3];
+			if (a == 255) continue;
+			if (a == 0) { p[0] = p[1] = p[2] = 0; continue; }
+			p[0] = (uint8_t)(((uint16_t)p[0] * a + 255) >> 8); // B
+			p[1] = (uint8_t)(((uint16_t)p[1] * a + 255) >> 8); // G
+			p[2] = (uint8_t)(((uint16_t)p[2] * a + 255) >> 8); // R
+		}
+}

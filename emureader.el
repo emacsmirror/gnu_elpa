@@ -6,7 +6,7 @@
 ;;         Tushar <tusharhero@sdf.org>
 ;; Keywords: lisp, files, tools
 ;; Version: 0.4.1
-;; Package-Requires: ((emacs "26.1"))
+;; Package-Requires: ((emacs "32.0.50"))
 ;; URL: https://codeberg.org/MonadicSheep/emureader
 
 ;; This program is free software; you can redistribute it and/or modify

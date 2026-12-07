@@ -211,7 +211,7 @@ init_win_state_ptr(emacs_env *env, DocState *doc_state, emacs_value window)
 				}
 
 			cp->page_num = -1;
-			cp->img_data = NULL;
+			cp->pixels = NULL;
 			cp->img_size = 0;
 			cp->imgw = 0;
 			cp->imgh = 0;
@@ -709,24 +709,62 @@ clear_all_overlays(emacs_env *env)
 bool
 display_cached_page(emacs_env *env, CachedPage *cp, emacs_value overlay)
 {
-	char *img_data;
+	uint32_t *pixels = NULL;
 	if (!cp)
 		return false;
 
 	// Get data of the page without race conditions
 	pthread_mutex_lock(&cp->mutex);
-	if (cp->status != PAGE_STATUS_READY || !cp->img_data)
+	if (cp->status != PAGE_STATUS_READY || !cp->pixels)
 		{
 			pthread_mutex_unlock(&cp->mutex);
 			return false;
 		}
 	int width    = cp->imgw;
 	int height   = cp->imgh;
-	img_data = cp->img_data;
+	pixels = cp->pixels;
 	size_t img_size = cp->img_size;
 	pthread_mutex_unlock(&cp->mutex);
 
-	display_img_to_overlay(env, width, height, img_data, img_size, overlay);
+	if (!pixels || width <= 0 || height <= 0
+	    || img_size != (size_t)width * (size_t)height * 4)
+		return false;
+
+	emacs_value canvas = env->funcall(
+					  env, EMACS_SYM("overlay-get"), 2,
+					  (emacs_value[]){ overlay, EMACS_SYM("display") });
+	emacs_value canvas_plist = env->funcall(env, EMACS_SYM("cdr"), 1, &canvas);
+
+	// If the dimensions of the pixel data has changed, then set them again
+	int canvas_w = env->extract_integer(env, env->funcall(env, EMACS_SYM("plist-get"), 2,
+							      (emacs_value[]){ canvas_plist, EMACS_SYM(":data-width") }));
+	int canvas_h = env->extract_integer(env, env->funcall(env, EMACS_SYM("plist-get"), 2,
+							      (emacs_value[]){ canvas_plist, EMACS_SYM(":data-height") }));
+
+	if (canvas_w != width || canvas_h != height)
+		{
+			env->funcall(env, EMACS_SYM("image-flush"), 2,
+				     (emacs_value[]){ canvas, EMACS_T });
+			canvas_plist = env->funcall(env, EMACS_SYM("plist-put"), 3,
+						    (emacs_value[]){ canvas_plist, EMACS_SYM(":data-width"), env->make_integer(env, width) });
+			canvas_plist = env->funcall(env, EMACS_SYM("plist-put"), 3,
+						    (emacs_value[]){ canvas_plist, EMACS_SYM(":data-height"), env->make_integer(env, height) });
+		}
+
+	pthread_mutex_lock(&cp->mutex);
+	// Get pointer to current canvas' pixel data
+	uint32_t *canvas_pixel = env->canvas_data(env, canvas);
+	if (!canvas_pixel)
+		{
+			pthread_mutex_unlock(&cp->mutex);
+			return false;
+		}
+	memcpy(canvas_pixel, pixels, img_size);
+	pthread_mutex_unlock(&cp->mutex);
+
+	env->funcall(env, EMACS_SYM("canvas-refresh"), 2,
+		     (emacs_value[]){ canvas, EMACS_T });
+
 	return true;
 }
 

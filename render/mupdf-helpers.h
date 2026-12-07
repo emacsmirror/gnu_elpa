@@ -38,8 +38,6 @@ load_mupdf_doc(DocState *state);
 void
 reset_doc_state(DocState *state);
 void
-pixmap_premultiply(fz_pixmap *pixmap);
-void
 free_cache_window(EmacsWinState *win_state);
 void
 mark_cp_error(CachedPage *cp);

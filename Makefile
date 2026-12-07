@@ -117,7 +117,7 @@ ELC := $(EL_SRCS:%.el=%.elc)
 
 .PHONY: all clean checkdoc autoloads module
 
-all: $(LIB_NAME) emureader-autoloads.el $(ELC) checkdoc
+all: emureader-autoloads.el checkdoc $(ELC) $(LIB_NAME)
 
 autoloads: emureader-autoloads.el
 

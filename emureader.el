@@ -90,7 +90,7 @@
       ;; Buffer-local hook
       (add-hook 'compilation-finish-functions #'emureader--post-build nil t))))
 
-(defun emureader--module-available-p ()
+(defun emureader-module-available-p ()
   "Return non-nil if the dynamic module is loaded.
 
 It also loads it if it is already built."
@@ -100,7 +100,7 @@ It also loads it if it is already built."
 
 (defun emureader-ensure-module ()
   "Ensure emureader's dynamic module is loaded."
-  (unless (emureader--module-available-p)
+  (unless (emureader-module-available-p)
     (when (yes-or-no-p "Build emureader's dynamic module? ")
       (emureader-build))))
 
@@ -966,7 +966,7 @@ Keybindings:
   ;; We don't render if the module is not available, or if the buffer
   ;; file is not valid.  `emureader--post-build' will take care of
   ;; rerunning the mode once the build is done.
-  (when (and (emureader--module-available-p)
+  (when (and (emureader-module-available-p)
 	     (emureader--valid-buffer-file-p))
     (unless (bound-and-true-p
 	     emureader-current-doc-render-status)
@@ -991,7 +991,7 @@ Keybindings:
   (auto-revert-mode 1)
 
   ;; We also avoid setting these until the module is loaded.
-  (when (and (emureader--module-available-p)
+  (when (and (emureader-module-available-p)
 	     (emureader--valid-buffer-file-p))
     (setq-local revert-buffer-function #'emureader--non-queue-refresh-doc-buffer)
 

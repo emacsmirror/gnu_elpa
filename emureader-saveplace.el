@@ -68,7 +68,7 @@ Used for advice around `save-place-to-alist'.  See also
 ;;;###autoload
 (advice-add 'save-place-to-alist :around (lambda (orig-fun &rest args)
 					   (if (and (derived-mode-p 'emureader-mode)
-						    (emureader--module-available-p))
+						    (emureader-module-available-p))
 					       (emureader--saveplace-to-alist)
 					     (apply orig-fun args))))
 

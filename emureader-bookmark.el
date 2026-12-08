@@ -44,11 +44,12 @@
 	(hscroll (bookmark-prop-get bookmark 'hscroll))
 	(vscroll (bookmark-prop-get bookmark 'vscroll)))
     (find-file file)
-    (emureader--manage-window-overlays)
-    (when scale (emureader-doc-scale-page scale))
-    (when page (emureader-goto-page page))
-    (when hscroll (emureader--set-window-hscroll nil hscroll))
-    (when vscroll (emureader--set-window-vscroll nil vscroll))))
+    (when (emureader-module-available-p)
+      (emureader--manage-window-overlays)
+      (when scale (emureader-doc-scale-page scale))
+      (when page (emureader-goto-page page))
+      (when hscroll (emureader--set-window-hscroll nil hscroll))
+      (when vscroll (emureader--set-window-vscroll nil vscroll)))))
 
 (put 'emureader-bookmark-jump 'bookmark-handler-type "EMuReader")
 

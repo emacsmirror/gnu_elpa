@@ -220,10 +220,12 @@ draw_page_thread(void *arg)
 }
 
 /**
- * Build a sliding cache window around the given page.
+ * Build a sliding cache window around page N.
  *
- * This function assumes that there are no active render jobs for this
- * window. Callers should call wait_for_win_jobs() first.
+ * A slot already holding a page inside the new window is kept wherever
+ * it sits, so sliding by one page renders  * one new page. Missing
+ * pages are queued nearest-first (n, n+1, n-1, n+2, ...) so the current
+ * page is always at the head of the job queue.
  */
 
 void
@@ -264,70 +266,75 @@ build_cache_window(DocState *doc_state, EmacsWinState *win_state, int n)
 	win_state->current_page_number = n;
 	win_state->current_window_index = n - start;
 
+	CachedPage *slot_for[MAX_CACHE_SIZE] = { NULL }; /* page start+k -> slot */
+	bool used[MAX_CACHE_SIZE] = { false };
+
+	/* Keep slots that already hold a page inside the new window.  */
 	for (int i = 0; i < MAX_CACHE_SIZE; ++i)
 		{
-			int idx = start + i;
 			CachedPage *cp = win_state->cache_window[i];
 			if (!cp)
 				continue;
-
-			if (idx < pagecount && idx <= end)
+			pthread_mutex_lock(&cp->mutex);
+			int p = cp->page_num;
+			pthread_mutex_unlock(&cp->mutex);
+			if (p >= start && p <= end && !slot_for[p - start])
 				{
-					/* Check if we can reuse the existing CachedPage */
-					pthread_mutex_lock(&cp->mutex);
-					int old_page_num = cp->page_num;
-					bool reusable = (old_page_num == idx &&
-							 cp->status == PAGE_STATUS_READY &&
-							 cp->pixels != NULL);
-					pthread_mutex_unlock(&cp->mutex);
-
-					if (reusable)
-						continue;
-
-					if (old_page_num == idx)
-						{
-							/* Clear the slot, but keep DocPage reference. */
-							clear_cp(cp);
-							DocPage *dp = &doc_state->doc_pages[idx];
-							if (!dp->ready)
-								load_page_dl(doc_state, dp);
-							if (!dp->ready)
-								{
-									mark_cp_error(cp);
-									continue;
-								}
-
-							if (!submit_render_job(doc_state, win_state, cp, dp))
-								mark_cp_error(cp);
-						}
-					else
-						{
-							/* Now we acquire a new DocPage and release the last one. */
-							clear_cp_and_release(doc_state, cp);
-							DocPage *dp = acquire_doc_page(doc_state, idx);
-							if (!dp)
-								{
-									mark_cp_error(cp);
-									continue;
-								}
-
-							pthread_mutex_lock(&cp->mutex);
-							cp->page_num = idx;
-							pthread_mutex_unlock(&cp->mutex);
-
-							if (!submit_render_job(doc_state, win_state, cp, dp))
-								mark_cp_error(cp);
-						}
-				}
-			else
-				{
-					/* Outside new window. Clear and release. */
-					clear_cp_and_release(doc_state, cp);
+					slot_for[p - start] = cp;
+					used[i] = true;
 				}
 		}
 
-	win_state->current_cached_page =
-		win_state->cache_window[win_state->current_window_index];
+	/* Everything else leaves the window.  */
+	for (int i = 0; i < MAX_CACHE_SIZE; ++i)
+		if (!used[i] && win_state->cache_window[i])
+			clear_cp_and_release(doc_state, win_state->cache_window[i]);
+
+	/* Fill missing pages and (re)render, nearest first.  */
+	int free_i = 0;
+	for (int d = 0; d <= MAX_CACHE_SIZE; ++d)
+		for (int sign = 1; sign >= -1; sign -= 2)
+			{
+				if (d == 0 && sign < 0)
+					continue;
+				int idx = n + sign * d;
+				if (idx < start || idx > end)
+					continue;
+
+				CachedPage *cp = slot_for[idx - start];
+				if (!cp)
+					{
+						while (free_i < MAX_CACHE_SIZE
+						       && (used[free_i] || !win_state->cache_window[free_i]))
+							free_i++;
+						if (free_i == MAX_CACHE_SIZE)
+							continue;
+						cp = win_state->cache_window[free_i];
+						used[free_i] = true;
+						slot_for[idx - start] = cp;
+
+						if (!acquire_doc_page(doc_state, idx))
+							{
+								mark_cp_error(cp);
+								continue;
+							}
+						pthread_mutex_lock(&cp->mutex);
+						cp->page_num = idx;
+						pthread_mutex_unlock(&cp->mutex);
+					}
+
+				pthread_mutex_lock(&cp->mutex);
+				bool needs_render = (cp->status == PAGE_STATUS_EMPTY
+						     || cp->status == PAGE_STATUS_ERROR);
+				pthread_mutex_unlock(&cp->mutex);
+
+				if (needs_render
+				    && !submit_render_job(doc_state, win_state, cp,
+							  &doc_state->doc_pages[idx]))
+					mark_cp_error(cp);
+			}
+
+	win_state->current_cached_page = slot_for[n - start];
 }
 
 /**

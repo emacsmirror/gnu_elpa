@@ -1038,7 +1038,9 @@ Keybindings:
 (define-minor-mode emureader-dark-mode
   "Toggle dark-mode for current emureader document."
   :lighter " Dark"
-  (when (derived-mode-p 'emureader-mode)
+  (when (and (derived-mode-p 'emureader-mode)
+	     (bound-and-true-p
+	      emureader-current-doc-render-status))
     (emureader-dyn--doc-invert (if emureader-dark-mode 1 0))
     (emureader--redisplay-all-windows)))
 

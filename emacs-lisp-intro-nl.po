@@ -42135,7 +42135,7 @@ msgstr ""
 "    (grafiek-body-tonen\n"
 "     getallenlijst hoogte-van-top-line symboolbreedte)\n"
 "    (toon-X-as getallenlijst)))\n"
-     
+
 #. type: appendixsubsec
 #: emacs-lisp-intro.texi:20361
 #, no-wrap

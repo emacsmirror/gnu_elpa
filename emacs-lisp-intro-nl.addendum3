@@ -1,0 +1,8 @@
+PO4A-HEADER: position=^@include doclicense.texi; mode=before; beginboundary=^@include doclicense.texi
+
+Opmerking van de vertaler: Onderstaande tekst is bewust niet vertaald.
+Alleen de orginele Engelse van de GNU Free Documentation License zet
+op wettige wijze uiteen wat de verspreidingsvoorwaarden zijn.
+
+Een onofficiële vertaling is te vinden op @uref{https://nl.wikisource.org/wiki/Nederlandstalige_tekst_van_de_GNU-licentie_voor_vrije_documentatie}.
+

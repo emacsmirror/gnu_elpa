@@ -11,6 +11,18 @@ please consult the ffs manual:
 https://www.shemshak.org/~amin/ffs/ffs.html
 
 
+* Changes in ffs 0.2.5 (2026-12-08)
+
+** Fix 'ffs-edit' bug causing error in 'ffs-edit-done'
+
+An earlier change accidentally introduced a bug in 'ffs-edit' by
+setting the major mode after setting the needed local variables,
+resulting in the set values to be lost, causing 'ffs-edit-done' to
+fail with "save-current-buffer: Wrong type argument: stringp, nil".
+'ffs-edit' has been fixed to set the major mode before setting the
+local variables.
+
+
 * Changes in ffs 0.2.4 (2026-12-04)
 
 ** Expand ffs.el Commentary with comparison to a few related packages

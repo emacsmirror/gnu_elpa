@@ -107,7 +107,7 @@ msgstr "Edition @value{edition-number}, @value{update-date}"
 #. type: copying
 #: emacs-lisp-intro.texi:110
 msgid "Distributed with Emacs version @value{EMACSVER}."
-msgstr "Gedistribueerd met Emacs versie @value{EMACSVER}."
+msgstr "Gesynchroniseerd met Emacs versie 32.0."
 
 #. type: copying
 #: emacs-lisp-intro.texi:113

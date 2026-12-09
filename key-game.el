@@ -84,8 +84,8 @@
 are satisfied.")
   (read-only nil :type boolean :documentation
              "Whether to enable `read-only-mode' for this frame")
-  (init nil :type list :documentation
-        "S-expression to run at the beginning of the frame.")
+  (init nil :type function :documentation
+        "Thunk to run at the beginning of the frame.")
   (success-message nil :type string :documentation
                    "Message to display at the bottom after completing this frame.")
   (failure-message nil :type string :documentation
@@ -146,7 +146,7 @@ completness."))
 
 ;;;; Variables:
 
-(defvar key-game nil
+(defvar-local key-game nil
   "The current key game being played.")
 (put 'key-game 'permanent-local t)
 
@@ -173,6 +173,8 @@ BOUND is the limit of the search for keywords."
 
 (defun key-game-header--stats ()
   "Statistics about the current level."
+  ;; FIXME: As a general rule, all `:eval` elements of
+  ;; '(mode|header|frame)-format' should use some form of caching.
   (with-slots (suspended level frame frame-cleared attempts)
       (key-game-state)
     (with-slots (intro outro) level
@@ -180,9 +182,9 @@ BOUND is the limit of the search for keywords."
         (concat
          (mapconcat
           (lambda (attempts) (if (> attempts 1) "x" "."))
-          (reverse (mapcar 'cdr (if (eq frame outro)
-                                    attempts
-                                  (cdr attempts)))))
+          (reverse (mapcar #'cdr (if (eq frame outro)
+                                     attempts
+                                   (cdr attempts)))))
          (let ((latest (cdar attempts)))
            (cond
             ((memq frame (list intro outro))
@@ -310,7 +312,6 @@ BOUND is the limit of the search for keywords."
 (define-minor-mode key-game-mode
   "Key game minor mode."
   :lighter " Key game"
-  :keymap key-game-mode-map
   (if key-game-mode
       (progn
         (setcdr key-game-mode-map nil) ;; Remove previous prefix binding
@@ -326,13 +327,13 @@ BOUND is the limit of the search for keywords."
             (define-key key-game-mode-map
                         (kbd prefix)
                         key-game-command-map))))
-        (add-hook 'post-command-hook 'key-game--post-command-function nil t)
+        (add-hook 'post-command-hook #'key-game--post-command-function nil t)
         (setq header-line-format
               '(""
                 (:eval (key-game-header--stats))
                 (:eval (key-game-header--center))
                 (:eval (key-game-header--right)))))
-    (remove-hook 'post-command-hook 'key-game--post-command-function t)
+    (remove-hook 'post-command-hook #'key-game--post-command-function t)
     (setq header-line-format nil)))
 
 ;; Helper commands
@@ -539,6 +540,12 @@ unless RANDOM is non-nil.
            (dolist (k '( :next :random :mode :setup :success-message
                          :failure-message :max-attempts))
              (cl-remf frames k))
+           ;; FIXME: IME, you're almost always better off avoiding nested
+           ;; backquotes.  E.g. here, I'd move this code to an auxiliary
+           ;; function defined at top-level.  This would also avoid
+           ;; re-compiling that same code for each and every game, making
+           ;; byte-compiler warnings more precise and easing up debugging
+           ;; also along the way.
            (let* ((level-sym (intern (format "%s-%s" ',name name)))
                   (level (make-key-game-level
                           :description doc-string
@@ -550,14 +557,14 @@ unless RANDOM is non-nil.
                     (,',name ,level-sym))
                 :autoload-end
                 (cl-macrolet
-                    ((make-frame (&rest init &key sequence commands
-                                        keys condition no-stats hints
-                                        (mode ',mode)
-                                        (read-only ,read-only)
-                                        (success-message ,success-message)
-                                        (failure-message ,failure-message)
-                                        (max-attempts ,max-attempts)
-                                        &allow-other-keys)
+                    ((frame* (&rest init &key sequence commands
+                                    keys condition no-stats hints
+                                    (mode ',mode)
+                                    (read-only ,read-only)
+                                    (success-message ,success-message)
+                                    (failure-message ,failure-message)
+                                    (max-attempts ,max-attempts)
+                                    &allow-other-keys)
                        (dolist (k '( :sequence :commands :keys
                                      :condition :no-stats :hints :mode
                                      :read-only :success-message
@@ -580,16 +587,16 @@ unless RANDOM is non-nil.
                          :max-attempts ,max-attempts
                          :success-message ,success-message
                          :failure-message ,failure-message
-                         :init '(progn ,',setup ,@init)))
+                         :init (lambda () ,',setup ,@init)))
                      (frame (&rest init)
-                       `(push (make-frame ,@init)
+                       `(push (frame* ,@init)
                               (key-game-level-frames ,,level)))
                      (intro (&rest init)
                        `(setf (key-game-level-intro ,,level)
-                              (make-frame ,@init)))
+                              (frame* ,@init)))
                      (outro (&rest init)
                        `(setf (key-game-level-outro ,,level)
-                              (make-frame ,@init))))
+                              (frame* ,@init))))
                   ,@frames
                   (unless (key-game-level-outro ,level)
                     (outro
@@ -699,7 +706,7 @@ If RANDOM is non-nil, choose randomly from unattempted frames."
       (unless read-only (read-only-mode -1))
       (setf skip-command t)
       (let ((inhibit-read-only t))
-        (eval init)))))
+        (funcall init)))))
 
 (defun key-game--lossage (n)
   "Get the N latest keys and commands."
@@ -782,7 +789,7 @@ nothing."
           (with-slots (score frames) level
             (if score
                 (format "\n\n\nScore: %d%%" (/ (* 100 (car score))
-                                             (length frames)))
+                                               (length frames)))
               ""))
           "\n\n\nPress \\[key-game-continue] to "
           (if (key-game--next-level level)

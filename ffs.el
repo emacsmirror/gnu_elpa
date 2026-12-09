@@ -320,6 +320,7 @@ current slide.  The logic is implemented in `ffs-edit-done'."
       (insert s)
       (goto-char (point-min))
       (set-buffer-modified-p nil)
+      (funcall m)
       (setq-local
        ffs--edit-source-buffer b
        ffs--new-location add-above-or-below
@@ -327,7 +328,6 @@ current slide.  The logic is implemented in `ffs-edit-done'."
        header-line-format
        (substitute-command-keys "Edit, then use `\\[ffs-edit-done]' \
 to apply your changes or `\\[ffs-edit-discard]' to discard them."))
-      (funcall m)
       (ffs-edit-mode 1))
     (let ((window (display-buffer nb ffs-edit-display-buffer-alist)))
       (when window

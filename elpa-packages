@@ -502,6 +502,7 @@
  (json-mode		:url nil)
  (jsonrpc		:core "lisp/jsonrpc.el")
  (jumpc			:url nil)
+ (key-game		:url "https://codeberg.org/strawburster/key-game")
  (keymap-popup		:url nil
   :doc "docs/keymap-popup.org")
  (kind-icon		:url "https://github.com/jdtsmith/kind-icon")

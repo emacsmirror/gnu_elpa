@@ -403,17 +403,9 @@ Evaluating a `key-game' form will clear all levels from the game."
            (interactive
             (when current-prefix-arg
               (list
-               (let ((levels (key-game-levels ,name)))
-                 (if (numberp current-prefix-arg)
-                     (nth current-prefix-arg levels)
-                   (let ((choices
-                          (mapcar
-                           (lambda (l)
-                             (cons (key-game-level-description l) l))
-                           levels)))
-                     (cdr (assoc (completing-read "Level: " choices
-                                                  nil 'confirm)
-                                 choices))))))))
+               (if (numberp current-prefix-arg)
+                   (key-game--get-level current-prefix-arg ,name)
+                 (key-game--choose-level ,name)))))
            (switch-to-buffer
             (get-buffer-create ,(format "*%s*" title)))
            (setq-local key-game ',name)
@@ -667,6 +659,20 @@ unless RANDOM is non-nil.
             (setcar score latest))
         (when (> latest 0)
           (setf score (cons latest latest)))))))
+
+(defun key-game--get-level (n &optional game)
+  "Get the Nth level from GAME or the current `key-game'."
+  (nth (1- n) (reverse (key-game-levels (or game key-game)))))
+
+(defun key-game--choose-level (&optional game)
+  "Choose a level for the key-game GAME or the current `key-game'."
+  (let* ((levels (key-game-levels (or game key-game)))
+         (choices (mapcar
+                   (lambda (l)
+                     (cons (key-game-level-description l) l))
+                   levels)))
+    (cdr (assoc (completing-read "Level: " choices nil 'confirm)
+                choices))))
 
 (defun key-game--next-level (level)
   "Get the next level in the key game after LEVEL, if it exists."

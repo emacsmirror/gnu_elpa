@@ -341,14 +341,13 @@ BOUND is the limit of the search for keywords."
 (defun key-game-capture (n)
   "Capture the latest N events and display them."
   (interactive "Nn: ")
-  (add-hook
-   'post-command-hook
-   (let ((i -1))
-     (defun key-game--capture-hook ()
-       (when (= (cl-incf i) n)
-         (remove-hook 'post-command-hook 'key-game--capture-hook t)
-         (pp (key-game--lossage n)))))
-   nil t))
+  (letrec ((key-game--capture-hook
+            (let ((i -1))
+              (lambda ()
+                (when (= (cl-incf i) n)
+                  (remove-hook 'post-command-hook key-game--capture-hook t)
+                  (pp (key-game--lossage n)))))))
+    (add-hook 'post-command-hook key-game--capture-hook nil t)))
 
 ;;;; Macros
 

@@ -1,0 +1,15 @@
+#
+# This list is used to fix a few misspelled names in various git
+# listings (e.g., "git log").  This can be used to fix incorrect
+# attribution, poor display, or names showing up more than once.
+# It also allows updating an old email addresses to a new one.
+#
+# See "man git-shortlog" for more information on the format.
+#
+# Keep file sorted using `M-x sort-lines'.
+#
+Amy Pillow <amypillow@lavache.com> <tylergrinn@gmail.com>
+Amy Pillow <amypillow@lavache.com> <grinntaylor@gmail.com>
+Amy Pillow <amypillow@lavache.com> <grinn.amy@gmail.com>
+Amy Pillow <amypillow@lavache.com> <tyler@tygr.info>
+Amy Pillow <amypillow@lavache.com <amy-local@Asus.lan>

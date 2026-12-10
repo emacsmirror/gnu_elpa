@@ -3,7 +3,7 @@
 ;; Copyright (C) 2026  Free Software Foundation, Inc.
 ;;
 ;; Author: Matto Fransen <matto@matto.nl>
-;; Version: 0
+;; Version: 1.0
 
 ;;; Commentary:
 

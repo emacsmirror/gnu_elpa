@@ -1004,7 +1004,7 @@ This function is used if a timer is not acknowledged."
     (tmr--repeat-immediately timer))))
 
 (defun tmr--subr (time description acknowledgep repeat-count)
-  "Do the work of `tmr' and `tmr-repeat'.
+  "Do the work of `tmr' and `tmr-repeat' and return the timer object.
 TIME, DESCRIPTION, ACKNOWLEDGEP, REPEAT-COUNT have the meaning of those
 functions."
   (when (natnump time)
@@ -1024,7 +1024,8 @@ functions."
           (run-with-timer duration nil #'tmr--complete timer))
     (push timer tmr--timers)
     (run-hooks 'tmr--update-hook)
-    (run-hook-with-args 'tmr-timer-created-functions timer)))
+    (run-hook-with-args 'tmr-timer-created-functions timer)
+    timer))
 
 ;;;###autoload
 (defun tmr (time &optional description acknowledgep)

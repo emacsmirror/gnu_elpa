@@ -1216,13 +1216,17 @@ See variables `bib-etags-command' and `bib-etags-filename'."
          (the-tags-file (expand-file-name bib-etags-filename dir))
          (the-tags-buffer (get-file-buffer the-tags-file)))
     ;; Create TAGS file with first TeX file (master file)
-    (shell-command (concat bib-etags-command the-tags-file " " the-file))
+    (shell-command (concat bib-etags-command
+                           (shell-quote-argument the-tags-file) " "
+                           (shell-quote-argument the-file)))
     (setq the-file-list (cdr the-file-list))
     ;; Append to TAGS file for all other TeX files.
     (while the-file-list
       (setq the-file (car the-file-list))
       (shell-command
-       (concat bib-etags-append-command the-tags-file " " the-file))
+       (concat bib-etags-append-command
+               (shell-quote-argument the-tags-file) " "
+               (shell-quote-argument the-file)))
       (setq the-file-list (cdr the-file-list)))
     (if the-tags-buffer                 ;buffer existed; we must refresh it.
         (with-current-buffer the-tags-buffer

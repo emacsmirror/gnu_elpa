@@ -138,7 +138,8 @@ systems are determined by their values regardless of the kanji option."
                     (let ((dicname (TeX-master-file "dic" t)))
                       (if (file-exists-p
                            (expand-file-name dicname (TeX-master-directory)))
-                          (let ((result (format "-d %s" dicname)))
+                          (let ((result (format "-d %s"
+                                                (shell-quote-argument dicname))))
                             ;; Advance past the file name in order to
                             ;; prevent expanding any substring of it.
                             (setq TeX-expand-pos

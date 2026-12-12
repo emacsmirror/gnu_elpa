@@ -526,9 +526,8 @@ of (SEQUENCE . PATH)."
 (defun denote-data-sequence-get-path (sequence &optional files)
   "Return SEQUENCE file path from `denote-data'.
 With optional FILES consider only those."
-  (when-let* ((pairs (denote-data-sequence-get-all-files files :as-sequence-path-pairs))
-              (pair (assoc sequence pairs)))
-    (cdr pair)))
+  (when-let* ((pairs (denote-data-sequence-get-all-files files :as-sequence-path-pairs)))
+    (alist-get sequence pairs nil nil #'equal)))
 
 (defun denote-data-sequence-get-title (file &rest _)
   "Return FILE title and ignore all other arguments."

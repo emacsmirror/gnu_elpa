@@ -1,0 +1,9 @@
+emacs-lisp-intro.texi
+emacs-lisp-intro-es.po
+
+# Remains from the build of the PDF.
+*.aux
+*.cp
+*.toc
+*.log
+*.cps

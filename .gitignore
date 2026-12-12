@@ -13,6 +13,7 @@
 /emacs-lisp-intro*.pdf
 *.info
 *.html
+eintr
 
 # ELPA-generated files.
 /emacs-lisp-intro-es-autoloads.el

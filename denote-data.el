@@ -192,6 +192,10 @@ already called."
                     (reporter (make-progress-reporter "`denote-data' processing files..." 0 total 0 1 1.5))
                     (index 1))
               (progn
+                ;; TODO 2026-12-12: Philip Kaludercic told me about
+                ;; `dolist-with-progress-reporter'.  Looks right,
+                ;; though I need to read the docstring more carefully.
+                ;; Maybe tomorrow.
                 (dolist (file files)
                   (progress-reporter-update reporter index)
                   (setq index (+ index 1))

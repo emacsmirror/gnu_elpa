@@ -1,10 +1,10 @@
 ;;; midi-kbd.el --- Create keyboard events from Midi input  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2015 Free Software Foundation, Inc.
+;; Copyright (C) 2015-2026 Free Software Foundation, Inc.
 
 ;; Author: David Kastrup <dak@gnu.org>
 ;; Keywords: convenience, hardware, multimedia
-;; Version: 0.2
+;; Version: 0.27
 ;; Maintainer: David Kastrup <dak@gnu.org>
 ;; Package-Requires: ((emacs "25"))
 
@@ -63,6 +63,7 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 
 (defconst midikbd-notenames
   (vconcat
@@ -226,9 +227,11 @@ a \"pivot\" from within the sorted range."
 				       ts)))))))))
     (lambda (_process string)
       (let* ((ct (current-time))
-	     (ts (+ (* (nth 0 ct) 65536000)
-		    (* (nth 1 ct) 1000)
-		    (/ (nth 2 ct) 1000)))
+	     (ts (if (fboundp #'time-convert)
+		     (car (time-convert ct 1000))
+		   (+ (* (nth 0 ct) 65536000)
+		      (* (nth 1 ct) 1000)
+		      (/ (nth 2 ct) 1000))))
 	     (str (ccl-execute-on-string 'midikbd-decoder
 					 state string t t)))
 	(setq unread-command-events
@@ -248,7 +251,7 @@ a \"pivot\" from within the sorted range."
   "Default MIDI raw device for midikbd."
   :type '(file)
   :group 'midi-kbd
-  :package-version '(midi-kbd . "0.2"))
+  :package-version '(midi-kbd . "0.27"))
 
 ;;;###autoload
 (defun midikbd-open (file)

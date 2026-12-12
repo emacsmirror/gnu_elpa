@@ -1,4 +1,6 @@
-;;; -*- mode: auto-fill; mode: org; -*-
+* Version 1.2
+- Renamed NEWS to NEWS.org
+- Shorter naming of the menuentry
 
 * Version 1.1
 - Better naming of the menuentry

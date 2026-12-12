@@ -20,7 +20,7 @@ msgstr ""
 #: emacs-lisp-intro.texi:4 emacs-lisp-intro.texi:169
 #, no-wrap
 msgid "Programming in Emacs Lisp"
-msgstr "programmeren in Emacs Lisp"
+msgstr "Programmeren in Emacs Lisp"
 
 #. type: Plain text
 #: emacs-lisp-intro.texi:6
@@ -83,7 +83,7 @@ msgstr "Emacs lisp"
 #. type: menuentry
 #: emacs-lisp-intro.texi:90
 msgid "Emacs Lisp Intro: (eintr)"
-msgstr "Emacs Lisp Intro: (emacs-lisp-intro-nl)"
+msgstr "Dutch Emacs Lisp Intro: (emacs-lisp-intro-nl)"
 
 #. type: menuentry
 #: emacs-lisp-intro.texi:90

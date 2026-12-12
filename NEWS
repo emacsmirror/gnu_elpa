@@ -1,9 +1,14 @@
 ;;; -*- mode: auto-fill; mode: org; -*-
 
+* Version 1.1
+- Better naming of the menuentry
+- Cleaned up README.org
+
 * Version 1.0
 - Start NEWS file
 - `emacs-lisp-intro-nl' is based on this revision of the
   original English document:
+
 #+begin_example
 commit 57c5967828f0415604a393b244bd62be93262f30
 Author: Paul Eggert <eggert@cs.ucla.edu>

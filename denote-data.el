@@ -343,6 +343,8 @@ Filter Functions'."
   "List of variables to consider in the asynchronous build of `denote-data'.
 These are combined with `denote-data-asynchronous-build-variables-extra'.")
 
+;; TODO 2026-12-12: Incorporate `prin1-to-string' that Philip
+;; Kaludercic mentioned here: <https://lists.gnu.org/archive/html/emacs-devel/2026-12/msg00263.html>.
 (defun denote-data--get-user-configuration ()
   "Return user configuration for `denote-data--write-all-asynchronous'."
   (let* ((format-fn (lambda (symbol)

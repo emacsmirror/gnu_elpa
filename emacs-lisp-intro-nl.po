@@ -83,7 +83,7 @@ msgstr "Emacs lisp"
 #. type: menuentry
 #: emacs-lisp-intro.texi:90
 msgid "Emacs Lisp Intro: (eintr)"
-msgstr "Dutch Emacs Lisp Intro: (emacs-lisp-intro-nl)"
+msgstr "Emacs Lisp Introductie: (emacs-lisp-intro-nl)"
 
 #. type: menuentry
 #: emacs-lisp-intro.texi:90

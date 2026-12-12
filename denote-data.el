@@ -186,25 +186,23 @@ Only write files that satisfy `denote-file-has-denoted-filename-p'.
 With optional FORCE build up the cache again even if this function was
 already called."
   (if (or force (null denote-data-write-all-called-p))
-      (progn
-        (denote-data-clear)
-        (prog1
-            (if-let* ((files (denote--directory-get-files))
-                      (total (length files))
-                      (reporter (make-progress-reporter "`denote-data' processing files..." 0 total 0 1 1.5))
-                      (index 1))
-                (progn
-                  (dolist (file files)
-                    (progress-reporter-update reporter index)
-                    (setq index (+ index 1))
-                    (denote-data-write-entry file))
-                  (setq denote-data-write-all-called-p t)
-                  (progress-reporter-done reporter)
-                  t)
-              (denote-data-mode--off)
-              (message "No files; nothing to add to `denote-data'")
-              nil)
-          (run-hook-with-args 'denote-data-after-change-functions nil)))
+      (prog2 (denote-data-clear)
+          (if-let* ((files (denote--directory-get-files))
+                    (total (length files))
+                    (reporter (make-progress-reporter "`denote-data' processing files..." 0 total 0 1 1.5))
+                    (index 1))
+              (progn
+                (dolist (file files)
+                  (progress-reporter-update reporter index)
+                  (setq index (+ index 1))
+                  (denote-data-write-entry file))
+                (setq denote-data-write-all-called-p t)
+                (progress-reporter-done reporter)
+                t)
+            (denote-data-mode--off)
+            (message "No files; nothing to add to `denote-data'")
+            nil)
+        (run-hook-with-args 'denote-data-after-change-functions nil))
     (message "Data already exists; call `denote-data-write-all' with FORCE if needed")
     nil))
 

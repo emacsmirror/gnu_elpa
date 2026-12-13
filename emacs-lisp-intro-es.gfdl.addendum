@@ -1,0 +1,9 @@
+PO4A-HEADER: position=^@include doclicense.texi; mode=before; beginboundary=^@include doclicense.texi
+
+[ Nota del traductor: Esta licencia queda en inglés a propósito, ya que es la
+  única versión legalmente válida.  Sin embargo, se puede encontrar una
+  traducción non-oficial de una versión anterior desde
+  la página web siguiente:
+  @uref{https://www.gnu.org/licenses/old-licenses/fdl-1.2-translations.html} ]
+
+@vskip 10pt

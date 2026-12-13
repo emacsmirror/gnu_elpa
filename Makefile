@@ -26,7 +26,7 @@ infodir = .
 # Directory with the (customized) texinfo.tex file.
 texinfodir = .
 
-INFO_SOURCES = ${srcdir}/emacs-lisp-intro.texi ${srcdir}/emacs-lisp-intro-es.addendum
+INFO_SOURCES = ${srcdir}/emacs-lisp-intro.texi ${srcdir}/emacs-lisp-intro-es.addendum ${srcdir}/emacs-lisp-intro-es.gfdl.addendum
 INFO_SOURCES_ES = ${srcdir}/emacs-lisp-intro-es.texi
 # The file name eintr must fit within 5 characters, to allow for
 # -NN extensions to fit into DOS 8+3 limits without clashing
@@ -53,6 +53,7 @@ emacs-lisp-intro-es.texi: ${INFO_SOURCES} ${srcdir}/emacs-lisp-intro-es.po
 	cd $(srcdir); 						      \
 	$(PO4ATRANSLATE) -f texinfo -m emacs-lisp-intro.texi 	      \
 	    -p emacs-lisp-intro-es.po -a emacs-lisp-intro-es.addendum \
+	    -a emacs-lisp-intro-es.gfdl.addendum                      \
 	    -l emacs-lisp-intro-es.texi -k 0.15
 
 emacs-lisp-intro-es.dvi: ${INFO_SOURCES_ES}

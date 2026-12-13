@@ -4,7 +4,7 @@ on:
       - '*.*.*'
 jobs:
   release:
-    runs-on: codeberg-tiny-lazy
+    runs-on: strawburster
     container: silex/emacs:30-ci
     steps:
       - name: Checkout

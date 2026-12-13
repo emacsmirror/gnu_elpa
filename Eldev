@@ -1,3 +1,4 @@
 ; -*- mode: emacs-lisp; lexical-binding: t -*-
 
 (eldev-use-package-archive 'gnu-elpa)
+(setq eldev-project-main-file "key-game.el")

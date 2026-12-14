@@ -333,25 +333,13 @@ Filter Functions'."
   "List of variables to consider in the asynchronous build of `denote-data'.
 These are combined with `denote-data-asynchronous-build-variables-extra'.")
 
-;; TODO 2026-12-12: Incorporate `prin1-to-string' that Philip
-;; Kaludercic mentioned here: <https://lists.gnu.org/archive/html/emacs-devel/2026-12/msg00263.html>.
 (defun denote-data--get-user-configuration ()
   "Return user configuration for `denote-data--write-all-asynchronous'."
-  (let* ((format-fn (lambda (symbol)
-                      ;; TODO 2026-10-15: Maybe tweak the formatting
-                      ;; here, but the point is that it works.
-                      (let ((value (symbol-value symbol)))
-                        (format "%s %s%S\n"
-                                symbol
-                                (if (and value
-                                         (or (listp value)
-                                             (symbolp value)))
-                                    "'"
-                                  "")
-                                value))))
-         (all-variables (append denote-data-asynchronous-build-variables-core denote-data-asynchronous-build-variables-extra))
-         (variables (mapconcat format-fn all-variables "")))
-    (format "(setq\n%s)" variables)))
+  (let ((all-variables (append denote-data-asynchronous-build-variables-core denote-data-asynchronous-build-variables-extra)))
+    (prin1-to-string
+     `(setq ,@(mapcan
+               (lambda (sym) (list sym (macroexp-quote (symbol-value sym))))
+               all-variables)))))
 
 (defun denote-data--write-all-asynchronous (&optional force)
   "Call `denote-data-write-all' in a separate process.

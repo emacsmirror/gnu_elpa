@@ -70,7 +70,6 @@ With non-nil WITH-HEADER, include the header in the result."
       (when decompression
         (call-process-region (point) (point-max) "gunzip" t t t)
         (goto-char (point-min)))
-      (call-interactively 'delete-trailing-whitespace)
       (if (string= status "200")
           (unless (= (point) (point-max))
             (if with-header

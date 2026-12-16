@@ -25,7 +25,18 @@
 
 ;;; Commentary:
 
-;; In-memory cache for Denote.
+;; An optional, in-memory cache that can speed up all sorts of Denote
+;; operations, such as for retrieving backlinks and finding the path
+;; to a given Denote identifier.  Enable `denote-data-mode' and the
+;; rest will happen in the background.  Re-enable the mode if you ever
+;; need to rebuild the cache.
+;;
+;; If you are happy with your current use of Denote, you do not need
+;; `denote-data'.
+;;
+;; This package can open up new possibilities for package developers.
+;; Its data can be used to display a graph or other visuals, to
+;; perform `completion-at-point-functions', and more.
 
 ;;; Code:
 

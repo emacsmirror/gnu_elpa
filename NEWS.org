@@ -13,6 +13,7 @@ are to be recorded here.
 - Now =emureader-build= command *always* rebuilds the module.
 - Fix issues with =emureader-open-doc= when the module is not available.
   Now it also automatically builds the module for the user.
+- Now =emureader-build= builds the module in a non-blocking fashion.
 - Add OpenBSD support.
 - Add MS Windows support again.
 
@@ -20,6 +21,9 @@ are to be recorded here.
 - Stop disabling =blink-cursor-mode= globally.
 - Fix navigation bug where it would take two
   =emureader-scroll-down-or-next-page= invocations to switch pages.
+- Fix bookmark and saveplace to now wait for the module to be built.
+- No longer center the wrong buffer with mouse commands.
+- No longer delete buffers when file is invalid.
 
 * Version 0.4.0
 - Rename to EMuReader.

@@ -61,9 +61,6 @@ called."
 
 ;;;; The cache with `denote-data'
 
-;; TODO 2026-10-12: Maybe we can leverage the `file-attribute-modification-time'
-;; to do this sort of thing: check files for newer modified time and
-;; only then update the cache.
 (cl-defstruct (denote-data-entry (:constructor denote-data-entry-create))
   "Data structure of a Denote file."
   (identifier nil :documentation "The file IDENTIFIER." :type string)
@@ -167,12 +164,6 @@ Return nil if FILE does not satisfy `denote-data--for-cache-p'."
       (when-let* ((table (denote-data--get-current-table)))
         (puthash identifier entry table)))))
 
-;; NOTE 2026-10-27: If I do `clrhash', then I get confusing output
-;; from `hash-table-keys' and `hash-table-size'.  The former returns
-;; nil, which is what I expect, but the latter returns the length that
-;; the hash-table had.  Indeed, if I check the Help buffer it still
-;; shows #<hash-table equal 0/N...>.  I guess this is normal, so I
-;; will keep it this way for now.
 (defun denote-data-clear (&optional all)
   "Clear `denote-data' for the current `denote-directories'.
 With optional ALL, clear all of `denote-data' which may include the hash
@@ -434,11 +425,14 @@ Respect `denote-keywords-to-not-infer-regexp' and do not remove any duplicates."
        table))
     (flatten-list keywords)))
 
-;; TODO 2026-10-05: We need to deal with the scenario where one
-;; identifier is shared by multiple files.  This can happen, for
-;; example, if the Org file is exported to an HTML file which is
-;; stored in the same directory.  The exported file has the same name
-;; as the original except for a different file type extension.
+;; FIXME 2026-10-05: This is the same as the FIXME in the context of
+;; `denote-data-write-all'.
+;;
+;; We need to deal with the scenario where one identifier is shared by
+;; multiple files.  This can happen, for example, if the Org file is
+;; exported to an HTML file which is stored in the same directory.
+;; The exported file has the same name as the original except for a
+;; different file type extension.
 (defun denote-data-get-path (identifier)
   "Return file path of IDENTIFIER."
   (when-let* ((entry (denote-data-get identifier))

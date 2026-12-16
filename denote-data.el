@@ -62,14 +62,17 @@ called."
   (path nil :documentation "The file PATH." :type string)
   (links nil :documentation "The LINKS as a list of identifiers (strings)." :type list))
 
-;; TODO 2026-11-20: I already have a TODO about how to handle
-;; `denote-directory' silos, as noted in the context of
-;; `denote-data-write-all'.  Perhaps we can set `denote-data' to a
-;; value of (cons (denote-directories) HASH-TABLE) such that each silo
-;; is idenfied uniquely and its hash-table is then prepared/retrieved
-;; accordingly.
 (defvar denote-data (make-hash-table :test #'equal)
-  "The hash-table of `denote-data-entry' elements.")
+  "Hash table of `denote-directories' hash tables.")
+
+(defun denote-data--get-current-table (&optional build)
+  "Return the `denote-data' hash table for `denote-directories'.
+If no hash table exists and BUILD is non-nil, build it synchronously."
+  (let ((key (denote-directories)))
+    (or (gethash key denote-data)
+        (when build
+          (denote-data-write-all)
+          (gethash key denote-data)))))
 
 ;;;;; Prepare the cache
 
@@ -150,7 +153,8 @@ Return nil if FILE does not satisfy `denote-data--for-cache-p'."
                         :path file
                         :links links))
            (entry (apply 'denote-data-entry-create slots)))
-      (puthash identifier entry denote-data))))
+      (when-let* ((table (denote-data--get-current-table)))
+        (puthash identifier entry table)))))
 
 ;; NOTE 2026-10-27: If I do `clrhash', then I get confusing output
 ;; from `hash-table-keys' and `hash-table-size'.  The former returns
@@ -158,12 +162,14 @@ Return nil if FILE does not satisfy `denote-data--for-cache-p'."
 ;; the hash-table had.  Indeed, if I check the Help buffer it still
 ;; shows #<hash-table equal 0/N...>.  I guess this is normal, so I
 ;; will keep it this way for now.
-(defun denote-data-clear ()
-  "Clear `denote-data'."
-  (setq denote-data (clrhash denote-data)))
-
-(defvar denote-data-write-all-called-p nil
-  "Non-nil if `denote-data-write-all' has been called.")
+(defun denote-data-clear (&optional all)
+  "Clear `denote-data' for the current `denote-directories'.
+With optional ALL, clear all of `denote-data' which may include the hash
+tables of individual silos (a silo is a directory-local value of the
+variable `denote-directory')."
+  (if all
+      (setq denote-data (clrhash denote-data))
+    (remhash (denote-directories) denote-data)))
 
 (defvar denote-data-after-change-functions nil
   "Abnormal hook called after `denote-data' changes.
@@ -178,33 +184,34 @@ was written or removed, or nil if all of `denote-data' changed.")
 ;; into how we build up the cache in `denote-data-write-all'?  Or
 ;; maybe that goes even deeper into `denote--directory-get-files'?
 
-;; TODO 2026-10-16: What about silos?
 (defun denote-data-write-all (&optional force)
   "Write all files in the variable `denote-directory' to `denote-data'.
 Only write files that satisfy `denote-file-has-denoted-filename-p'.
 
 With optional FORCE build up the cache again even if this function was
-already called."
-  (if (or force (null denote-data-write-all-called-p))
-      (prog2 (denote-data-clear)
-          (if-let* ((files (denote--directory-get-files)))
-              (progn
-                (dolist-with-progress-reporter (file files) "`denote-data' processing files..."
-                  (denote-data-write-entry file))
-                (setq denote-data-write-all-called-p t)
-                t)
-            (denote-data-mode--off)
-            (message "No files; nothing to add to `denote-data'")
-            nil)
-        (run-hook-with-args 'denote-data-after-change-functions nil))
-    (message "Data already exists; call `denote-data-write-all' with FORCE if needed")
-    nil))
+already called for the current `denote-directories'."
+  (let ((key (denote-directories)))
+    (if (or force (null (gethash key denote-data)))
+        (prog2 (remhash key denote-data)
+            (if-let* ((files (denote--directory-get-files)))
+                (progn
+                  (puthash key (make-hash-table :test #'equal) denote-data)
+                  (dolist-with-progress-reporter (file files) "`denote-data' processing files..."
+                    (denote-data-write-entry file))
+                  t)
+              (denote-data-mode--off)
+              (message "No files; nothing to add to `denote-data'")
+              nil)
+          (run-hook-with-args 'denote-data-after-change-functions nil))
+      (message "Data already exists; call `denote-data-write-all' with FORCE if needed")
+      nil)))
 
 ;;;;; Operate on a single `denote-data' entry
 
 (defun denote-data-get (identifier)
   "Get data about IDENTIFIER in `denote-data'."
-  (gethash identifier denote-data))
+  (when-let* ((table (denote-data--get-current-table :build)))
+    (gethash identifier table)))
 
 (defun denote-data-update ()
   "Call `denote-data-write-entry' with variable `buffer-file-name'.
@@ -219,9 +226,10 @@ Use this as part of `after-save-hook' or related.  Otherwise use
   "Remove FILE from `denote-data' and return its identifier.
 FILE may be a file path or the identifier.  Return nil if FILE is not in
 `denote-data'."
-  (when-let* ((id (denote-retrieve-filename-identifier file))
-              (_ (gethash id denote-data)))
-    (remhash id denote-data)
+  (when-let* ((table (denote-data--get-current-table))
+              (id (denote-retrieve-filename-identifier file))
+              (_ (gethash id table)))
+    (remhash id table)
     (message "Removed file with identifier `%s' from `denote-data'" id)
     (run-hook-with-args 'denote-data-after-change-functions id)
     id))
@@ -233,8 +241,9 @@ NEW-NAME have the meaning of that hook.
 
 Return the new entry in `denote-data', or nil if NEW-NAME does not
 satisfy `denote-data--for-cache-p'."
-  (when (denote-data--for-cache-p new-name)
-    (remhash old-identifier denote-data)
+  (when-let* ((_ (denote-data--for-cache-p new-name))
+              (table (denote-data--get-current-table)))
+    (remhash old-identifier table)
     (let* ((data (denote-data--get-contents new-name))
            (links (alist-get 'links data))
            (slots (list :identifier identifier
@@ -244,7 +253,7 @@ satisfy `denote-data--for-cache-p'."
                         :path new-name
                         :links links))
            (entry (apply 'denote-data-entry-create slots)))
-      (puthash identifier entry denote-data)
+      (puthash identifier entry table)
       (unless (equal old-identifier identifier)
         (run-hook-with-args 'denote-data-after-change-functions old-identifier))
       (run-hook-with-args 'denote-data-after-change-functions identifier)
@@ -268,7 +277,10 @@ satisfy `denote-data--for-cache-p'."
   "Set the `denote-data' to DATA as part of the process sentinel."
   (when denote-data-mode
     (denote-data-mode--enable))
-  (setq denote-data data)
+  (maphash
+   (lambda (key table)
+     (puthash key table denote-data))
+   data)
   (run-hook-with-args 'denote-data-after-change-functions nil))
 
 (defun denote-data-mode--off ()
@@ -280,7 +292,6 @@ satisfy `denote-data--for-cache-p'."
 (defun denote-data--write-all-asynchronous-sentinel-fail ()
   "Handle case where `denote-data' failed."
   (denote-data-mode--off)
-  (setq denote-data-write-all-called-p nil)
   (message "Could not generate `denote-data' asynchronously"))
 
 (defun denote-data--write-all-asynchronous-sentinel (process event)
@@ -300,7 +311,6 @@ PROCESS and EVENT are the arguments described in Info node `(elisp) Sentinels'."
             (denote-data-mode--off)
             (message "No files; nothing to add to `denote-data'"))
            (t
-            (setq denote-data-write-all-called-p t)
             (denote-data--write-all-asynchronous-sentinel-done data)))))))
    ((string-match-p "\\(exited abnormally\\|failed with code\\)" event)
     (denote-data--write-all-asynchronous-sentinel-fail))))
@@ -345,7 +355,7 @@ These are combined with `denote-data-asynchronous-build-variables-extra'.")
   "Call `denote-data-write-all' in a separate process.
 With optional FORCE run the process again even if it was already called
 before."
-  (when (or force (null denote-data-write-all-called-p))
+  (when (or force (null (gethash (denote-directories) denote-data)))
     (let* ((buffer-output (denote-data--write-all-asynchronous-get-buffer " *denote-data*"))
            (buffer-error (denote-data--write-all-asynchronous-get-buffer " *denote-data-error*"))
            (denote-source-file (or (locate-library "denote")
@@ -386,29 +396,31 @@ Include `denote-get-buffer-file-names'."
 (defun denote-data-get-files ()
   "Return list of files in `denote-data'."
   (let ((files nil))
-    (maphash
-     (lambda (_key value)
-       (when-let* ((path (denote-data-entry-path value)))
-         (push path files)))
-     denote-data)
+    (when-let* ((table (denote-data--get-current-table :build)))
+      (maphash
+       (lambda (_key value)
+         (when-let* ((path (denote-data-entry-path value)))
+           (push path files)))
+       table))
     files))
 
 (defun denote-data-get-keywords-all (&optional files-matching-regexp)
   "Return keywords found in files, optionally FILES-MATCHING-REGEXP.
 Respect `denote-keywords-to-not-infer-regexp' and do not remove any duplicates."
   (let ((keywords nil))
-    (maphash
-     (lambda (_key value)
-       (when-let* ((path (denote-data-entry-path value))
-                   (relative-path (denote--get-file-name-relative-to-directories path (denote-directories)))
-                   (file-keywords (denote-data-entry-keywords value))
-                   (file-keywords-list (split-string file-keywords "_" :omit-nulls))
-                   (final-keywords (denote--infer-keywords-from-files-filter file-keywords-list)))
-         (if files-matching-regexp
-             (when (string-match-p files-matching-regexp relative-path)
-               (push final-keywords keywords))
-           (push final-keywords keywords))))
-     denote-data)
+    (when-let* ((table (denote-data--get-current-table :build)))
+      (maphash
+       (lambda (_key value)
+         (when-let* ((path (denote-data-entry-path value))
+                     (relative-path (denote--get-file-name-relative-to-directories path (denote-directories)))
+                     (file-keywords (denote-data-entry-keywords value))
+                     (file-keywords-list (split-string file-keywords "_" :omit-nulls))
+                     (final-keywords (denote--infer-keywords-from-files-filter file-keywords-list)))
+           (if files-matching-regexp
+               (when (string-match-p files-matching-regexp relative-path)
+                 (push final-keywords keywords))
+             (push final-keywords keywords))))
+       table))
     (flatten-list keywords)))
 
 ;; TODO 2026-10-05: We need to deal with the scenario where one
@@ -437,13 +449,14 @@ Respect `denote-keywords-to-not-infer-regexp' and do not remove any duplicates."
 Also see `denote-data-get-backlinks'."
   (let ((id (denote-data--resolve-file-identifier identifier))
         (files nil))
-    (maphash
-     (lambda (_key value)
-       (when-let* ((path (denote-data-entry-path value))
-                   (links (denote-data-entry-links value))
-                   (_ (member id links)))
-         (push path files)))
-     denote-data)
+    (when-let* ((table (denote-data--get-current-table :build)))
+      (maphash
+       (lambda (_key value)
+         (when-let* ((path (denote-data-entry-path value))
+                     (links (denote-data-entry-links value))
+                     (_ (member id links)))
+           (push path files)))
+       table))
     files))
 
 (defun denote-data-get-title (identifier)
@@ -490,13 +503,14 @@ of (SEQUENCE . PATH)."
           (when-let* ((signature (denote-data-get-signature file))
                       (sequence (denote-sequence-p signature)))
             (push (cons sequence file) pairs)))
-      (maphash
-       (lambda (_key value)
-         (when-let* ((path (denote-data-entry-path value))
-                     (signature (denote-data-entry-signature value))
-                     (sequence (denote-sequence-p signature)))
-           (push (cons sequence path) pairs)))
-       denote-data))
+      (when-let* ((table (denote-data--get-current-table :build)))
+        (maphash
+         (lambda (_key value)
+           (when-let* ((path (denote-data-entry-path value))
+                       (signature (denote-data-entry-signature value))
+                       (sequence (denote-sequence-p signature)))
+             (push (cons sequence path) pairs)))
+         table)))
     (if as-sequence-path-pairs
         pairs
       (mapcar #'cdr pairs))))
@@ -613,8 +627,7 @@ Return non-nil if undone, else nil."
     (setq denote-data--enabled-p nil))
   (denote-data--sequence-disable)
 
-  (setq denote-data-write-all-called-p nil)
-  (denote-data-clear)
+  (denote-data-clear :all)
   (run-hook-with-args 'denote-data-after-change-functions nil)
   (remove-hook 'after-save-hook #'denote-data-update)
   (remove-hook 'denote-link-file-no-exist-functions #'denote-data-remove-file)
@@ -630,7 +643,7 @@ If `denote-data' fails to build, this mode is automatically disabled."
   (cond
    ((not denote-data-mode)
     (denote-data-mode--disable))
-   (denote-data-write-all-called-p
+   ((gethash (denote-directories) denote-data)
     (denote-data-mode--enable))
    (t
     (denote-data--write-all-asynchronous))))

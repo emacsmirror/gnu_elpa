@@ -5,7 +5,7 @@
 ;; Author: Protesilaos <info@protesilaos.com>
 ;; Maintainer: Protesilaos <info@protesilaos.com>
 ;; URL: https://github.com/protesilaos/denote-data
-;; Version: 0.1.0
+;; Version: 0.1.1
 ;; Package-Requires: ((emacs "28.1") (denote "4.3.0"))
 
 ;; This file is NOT part of GNU Emacs.
@@ -78,7 +78,7 @@ called."
 (defvar denote-data (make-hash-table :test #'equal)
   "Hash table of `denote-directories' hash tables.")
 
-(defun denote-data--get-current-table (&optional build)
+(defun denote-data-get-current-table (&optional build)
   "Return the `denote-data' hash table for `denote-directories'.
 If no hash table exists and BUILD is non-nil, build it synchronously."
   (let ((key (denote-directories)))
@@ -166,7 +166,7 @@ Return nil if FILE does not satisfy `denote-data--for-cache-p'."
                         :path file
                         :links links))
            (entry (apply 'denote-data-entry-create slots)))
-      (when-let* ((table (denote-data--get-current-table)))
+      (when-let* ((table (denote-data-get-current-table)))
         (puthash identifier entry table)))))
 
 (defun denote-data-clear (&optional all)
@@ -217,7 +217,7 @@ already called for the current `denote-directories'."
 
 (defun denote-data-get (identifier)
   "Get data about IDENTIFIER in `denote-data'."
-  (when-let* ((table (denote-data--get-current-table :build)))
+  (when-let* ((table (denote-data-get-current-table :build)))
     (gethash identifier table)))
 
 (defun denote-data-update ()
@@ -233,7 +233,7 @@ Use this as part of `after-save-hook' or related.  Otherwise use
   "Remove FILE from `denote-data' and return its identifier.
 FILE may be a file path or the identifier.  Return nil if FILE is not in
 `denote-data'."
-  (when-let* ((table (denote-data--get-current-table))
+  (when-let* ((table (denote-data-get-current-table))
               (id (denote-retrieve-filename-identifier file))
               (_ (gethash id table)))
     (remhash id table)
@@ -249,7 +249,7 @@ NEW-NAME have the meaning of that hook.
 Return the new entry in `denote-data', or nil if NEW-NAME does not
 satisfy `denote-data--for-cache-p'."
   (when-let* ((_ (denote-data--for-cache-p new-name))
-              (table (denote-data--get-current-table)))
+              (table (denote-data-get-current-table)))
     (remhash old-identifier table)
     (let* ((data (denote-data--get-contents new-name))
            (links (alist-get 'links data))
@@ -403,7 +403,7 @@ Include `denote-get-buffer-file-names'."
 (defun denote-data-get-files ()
   "Return list of files in `denote-data'."
   (let ((files nil))
-    (when-let* ((table (denote-data--get-current-table :build)))
+    (when-let* ((table (denote-data-get-current-table :build)))
       (maphash
        (lambda (_key value)
          (when-let* ((path (denote-data-entry-path value)))
@@ -415,7 +415,7 @@ Include `denote-get-buffer-file-names'."
   "Return keywords found in files, optionally FILES-MATCHING-REGEXP.
 Respect `denote-keywords-to-not-infer-regexp' and do not remove any duplicates."
   (let ((keywords nil))
-    (when-let* ((table (denote-data--get-current-table :build)))
+    (when-let* ((table (denote-data-get-current-table :build)))
       (maphash
        (lambda (_key value)
          (when-let* ((path (denote-data-entry-path value))
@@ -459,7 +459,7 @@ Respect `denote-keywords-to-not-infer-regexp' and do not remove any duplicates."
 Also see `denote-data-get-backlinks'."
   (let ((id (denote-data--resolve-file-identifier identifier))
         (files nil))
-    (when-let* ((table (denote-data--get-current-table :build)))
+    (when-let* ((table (denote-data-get-current-table :build)))
       (maphash
        (lambda (_key value)
          (when-let* ((path (denote-data-entry-path value))
@@ -513,7 +513,7 @@ of (SEQUENCE . PATH)."
           (when-let* ((signature (denote-data-get-signature file))
                       (sequence (denote-sequence-p signature)))
             (push (cons sequence file) pairs)))
-      (when-let* ((table (denote-data--get-current-table :build)))
+      (when-let* ((table (denote-data-get-current-table :build)))
         (maphash
          (lambda (_key value)
            (when-let* ((path (denote-data-entry-path value))

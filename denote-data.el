@@ -37,6 +37,11 @@
 ;; This package can open up new possibilities for package developers.
 ;; Its data can be used to display a graph or other visuals, to
 ;; perform `completion-at-point-functions', and more.
+;;
+;; `denote-data' implements what is described in the manual of Denote
+;; about abstractions that can extend how Denote retrieves relevant data:
+;; <https://protesilaos.com/emacs/denote#h:175b3b5f-4490-4cb0-81d7-26652cf08e79>.
+
 
 ;;; Code:
 

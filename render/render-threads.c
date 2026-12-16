@@ -1,20 +1,19 @@
-//
-// Copyright (C) 2025-2026 Free Software Foundation, Inc.
-//
-// Author: Divya Ranjan Pattanaik <divya@dialetheia.xyz>
-//
-// This program is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// any later version.
-//
-// This program is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License
-// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+/* Copyright (C) 2025-2026 Free Software Foundation, Inc.
+
+Author: Divya Ranjan Pattanaik <divya@dialetheia.xyz>
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.  */
 
 #include "mupdf-helpers.h"
 #include "render-threads.h"
@@ -87,11 +86,11 @@ ThreadJob *
 job_queue_pop(JobQueue *queue)
 {
   pthread_mutex_lock(&queue->q_mutex);
-  while (!queue->head || queue->head == NULL) // Waiting for work
+  while (!queue->head || queue->head == NULL) /* Waiting for work */
     pthread_cond_wait(&queue->q_cond, &queue->q_mutex);
   ThreadJob *job = queue->head;
   queue->head = job->next;
-  if (!queue->head) // If there's no next job, set NULL
+  if (!queue->head) /* If there's no next job, set NULL */
     queue->tail = NULL;
   pthread_mutex_unlock(&queue->q_mutex);
   return job;
@@ -115,7 +114,7 @@ thread_routine(void *arg)
 
   while (1)
     {
-      // Try to become the leader
+      /* Try to become the leader */
       pthread_mutex_lock(&pool->leader_mutex);
       while (pool->leader_exists)
 	{
@@ -123,17 +122,17 @@ thread_routine(void *arg)
 			    &pool->leader_mutex);
 	}
 
-      // Become leader
+      /* Become leader */
       pool->leader_exists = 1;
       pthread_mutex_unlock(&pool->leader_mutex);
 
-      // Fetch a task
+      /* Fetch a task */
       ThreadJob *job = job_queue_pop(&pool->job_queue);
 
       if (!job || job == NULL)
 	{
-	  // Hand off leadership and continue loop so other
-	  // threads can become leader
+	  /* Hand off leadership and continue loop so
+	     other threads can become leader */
 	  pthread_mutex_lock(&pool->leader_mutex);
 	  pool->leader_exists = 0;
 	  pthread_cond_signal(&pool->leader_cond);
@@ -141,7 +140,7 @@ thread_routine(void *arg)
 	  continue;
 	}
 
-      // Hand off leadership
+      /* Hand off leadership */
       pthread_mutex_lock(&pool->leader_mutex);
       pool->leader_exists = 0;
       pthread_cond_signal(&pool->leader_cond);
@@ -201,7 +200,7 @@ threadpool_shutdown(ThreadPool *pool)
   pthread_cond_destroy(&pool->leader_cond);
 }
 
-// Thread job helpers
+/* Thread job helpers */
 
 /**
  * Submit a job to the thread pool.
@@ -234,10 +233,10 @@ submit_render_job(DocState *doc_state,
   if (!doc_state || !win_state || !cp || !dp)
     return false;
 
-  // Job-owned DocPage reference
+  /* Job-owned DocPage reference */
   atomic_fetch_add(&dp->refcount, 1);
 
-  // Count the job at submission time, not at start time
+  /* Count the job at submission time, not at start time */
   atomic_fetch_add(&doc_state->active_jobs, 1);
   atomic_fetch_add(&win_state->active_jobs, 1);
 

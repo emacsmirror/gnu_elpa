@@ -1,22 +1,20 @@
-//
-// Copyright (C) 2025-2026 Free Software Foundation, Inc.
+/* Copyright (C) 2025-2026 Free Software Foundation, Inc.
 
-// Author: Divya Ranjan Pattanaik <divya@dialetheia.xyz>
-//         Tushar <tusharhero@sdf.org>
+Author: Divya Ranjan Pattanaik <divya@dialetheia.xyz>
+        Tushar <tusharhero@sdf.org>
 
-//
-// This program is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// any later version.
-//
-// This program is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License
-// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.  */
 
 #include "render-core.h"
 #include "elisp-helpers.h"
@@ -161,7 +159,7 @@ draw_page_thread(void *arg)
 						NULL, 1, (unsigned char *)pixels);
       fz_clear_pixmap_with_value(ctx, pixmap, 0xff);
 
-      // Run the display list
+      /* Run the display list */
       dev = fz_new_draw_device(ctx, fz_identity, pixmap);
       fz_run_display_list(ctx, dp->display_list, dev, ctm, fz_infinite_rect, NULL);
       fz_close_device(ctx, dev);
@@ -884,7 +882,7 @@ emacs_doc_scale_page(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
   float scale_factor = env->extract_float(env, args[0]);
   double new_res = fz_clamp(scale_factor * 72.0, MINRES, MAXRES);
 
-  // Calculate the clamped scale factor to return to Elisp
+  /* Calculate the clamped scale factor to return to Elisp */
   double scale_clamped = new_res / 72.0;
 
   wait_for_win_jobs(win_state);
@@ -1039,7 +1037,7 @@ emacs_doc_window_close(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
       };
       emacs_value win =
 	env->funcall(env, env->intern(env, "overlay-get"), 2,
-		     overlay_window_args);
+		    overlay_window_args);
       if (!env->eq(env, win, EMACS_NIL))
 	{
 	  emacs_value window_overlay_args[2] = {
@@ -1048,7 +1046,7 @@ emacs_doc_window_close(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 	  };
 	  emacs_value window_overlay =
 	    env->funcall(env, env->intern(env, "window-parameter"), 2,
-			 window_overlay_args);
+			window_overlay_args);
 
 	  if (env->eq(env, window_overlay, overlay))
 	    {
@@ -1059,18 +1057,18 @@ emacs_doc_window_close(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 	      };
 
 	      env->funcall(env, env->intern(env, "set-window-parameter"), 3,
-			   set_args);
+			  set_args);
 	    }
 	}
 
       env->funcall(env, env->intern(env, "delete-overlay"), 1,
-		   &overlay);
+		  &overlay);
     }
 
   return EMACS_T;
 }
 
-// Entrypoint for the dynamic module
+/* Entrypoint for the dynamic module */
 int
 emacs_module_init(struct emacs_runtime *runtime)
 {
@@ -1082,13 +1080,13 @@ emacs_module_init(struct emacs_runtime *runtime)
       return 1;
     }
 
-  // Initialize global MuPDF mutexes
+  /* Initialize global MuPDF mutexes */
   for (int i = 0; i < FZ_LOCK_MAX; ++i)
     {
       pthread_mutex_init(&g_mupdf_mutex[i], NULL);
     }
 
-  // Module function registrations
+  /* Module function registrations */
   register_module_func(env, emacs_load_doc,
 		       "emureader-dyn--load-doc", 3, 3,
 		       "Loads a DOC to be rendered in Emacs.");
@@ -1142,17 +1140,17 @@ emacs_module_init(struct emacs_runtime *runtime)
 		       "emureader-dyn--window-close", 1, 1,
 		       "Frees EmacsWinState.");
 
-  // Register buffer-local variables.
+  /* Register buffer-local variables. */
   permanent_buffer_local_var(env, "emureader-current-doc-pagecount");
   permanent_buffer_local_var(env, "emureader-current-doc-render-status");
   permanent_buffer_local_var(env, "emureader-current-doc-state-ptr");
   permanent_buffer_local_var(env, "emureader-current-doc-outline");
   permanent_buffer_local_var(env, "emureader--recent-pagenumber-fallback");
 
-  // Provide the current dynamic module as a feature to Emacs
+  /* Provide the current dynamic module as a feature to Emacs */
   provide(env, "emureader-dyn");
 
-  // Initialize the global thread pool
+  /* Initialize the global thread pool */
   threadpool_init(&g_thread_pool);
 
   fprintf(stderr, "emureader: %d threads have been initialized.\n",

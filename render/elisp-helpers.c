@@ -1,24 +1,22 @@
-// Helper functions that complement the C API of the Emacs Module
+/* Helper functions that complement the C API of the Emacs Module
 
-//
-// Copyright (C) 2025-2026 Free Software Foundation, Inc.
+Copyright (C) 2025-2026 Free Software Foundation, Inc.
 
-// Author: Divya Ranjan Pattanaik <divya@dialetheia.xyz>
-//         Tushar <tusharhero@sdf.org>
+Author: Divya Ranjan Pattanaik <divya@dialetheia.xyz>
+        Tushar <tusharhero@sdf.org>
 
-//
-// This program is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// any later version.
-//
-// This program is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License
-// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.  */
 
 #include "elisp-helpers.h"
 #include "render-threads.h"
@@ -143,7 +141,7 @@ init_doc_state_ptr(emacs_env *env)
   state->active_jobs = 0;
   state->is_reloading = false;
 
-  // Create a user pointer and expose it to Emacs in a buffer-local
+  /* Create a user pointer and expose it to Emacs in a buffer-local */
   emacs_value user_ptr = env->make_user_ptr(env, NULL, state);
   emacs_value doc_state_ptr_sym
     = env->intern(env, "emureader-current-doc-state-ptr");
@@ -282,7 +280,7 @@ reset_win_state(EmacsWinState *win_state)
 void
 set_current_page_number(emacs_env *env, int page)
 {
-  page += 1; // Exposed number shouldn't be 0-indexed
+  page += 1; /* Exposed number shouldn't be 0-indexed */
   emacs_value curr_win = EMACS_CURR_WIN;
   env->funcall(env, env->intern(env, "set-window-parameter"), 3,
 	       (emacs_value[]){ curr_win, env->intern(env, "page"),
@@ -345,7 +343,7 @@ init_overlay(emacs_env *env, emacs_value window)
   emacs_value end
     = env->funcall(env, env->intern(env, "point-max"), 0, NULL);
 
-  // Check if there is an existing overlay for the window and deletes it
+  /* Check if there is an existing overlay for the window and deletes it */
   emacs_value existing_overlay = env->funcall(
 					      env, env->intern(env, "window-parameter"), 2,
 					      (emacs_value[]){ window, env->intern(env, "overlay") });
@@ -367,7 +365,7 @@ init_overlay(emacs_env *env, emacs_value window)
   emacs_value sym
     = env->funcall(env, env->intern(env, "gensym"), 0, NULL);
 
-  // Initalize an empty canvas
+  /* Initalize an empty canvas */
   emacs_value canvas_args[11] = { env->intern(env, "image"),
 				  env->intern(env, ":type"),
 				  env->intern(env, "canvas"),
@@ -424,11 +422,11 @@ get_current_doc_overlay(emacs_env *env)
 					     env, env->intern(env, "window-parameter"), 2,
 					     (emacs_value[]){ curr_win, env->intern(env, "overlay") });
 
-  // Check if overlay is valid for current buffer
+  /* Check if overlay is valid for current buffer */
   if (current_overlay != EMACS_NIL
       && !check_current_overlay(env, current_overlay))
     {
-      // Stale overlay, clear it
+      /* Stale overlay, clear it */
       env->funcall(env, env->intern(env, "set-window-parameter"), 3,
 		   (emacs_value[]){ curr_win,
 				    env->intern(env, "overlay"),
@@ -642,7 +640,7 @@ clear_overlay_and_win_state(emacs_env *env, emacs_value overlay)
   if (env->eq(env, ws_val, EMACS_NIL))
     return;
 
-  // Clear the property first to prevent double close
+  /* Clear the property first to prevent double close */
   emacs_value clear_args[3] = { overlay, win_state_sym, EMACS_NIL };
   env->funcall(env, env->intern(env, "overlay-put"), 3, clear_args);
   EmacsWinState *win_state = env->get_user_ptr(env, ws_val);
@@ -655,7 +653,7 @@ clear_overlay_and_win_state(emacs_env *env, emacs_value overlay)
       free(win_state);
     }
 
-  // Clear the window's overlay parameter if it points to this overlay
+  /* Clear the window's overlay parameter if it points to this overlay */
   emacs_value window_sym = env->intern(env, "window");
   emacs_value overlay_window_args[2] = { overlay, window_sym };
   emacs_value win =
@@ -713,7 +711,7 @@ display_cached_page(emacs_env *env, CachedPage *cp, emacs_value overlay)
   if (!cp)
     return false;
 
-  // Get data of the page without race conditions
+  /* Get data of the page without race conditions */
   pthread_mutex_lock(&cp->mutex);
   if (cp->status != PAGE_STATUS_READY || !cp->pixels)
     {
@@ -735,7 +733,7 @@ display_cached_page(emacs_env *env, CachedPage *cp, emacs_value overlay)
 				    (emacs_value[]){ overlay, EMACS_SYM("display") });
   emacs_value canvas_plist = env->funcall(env, EMACS_SYM("cdr"), 1, &canvas);
 
-  // If the dimensions of the pixel data has changed, then set them again
+  /* If the dimensions of the pixel data has changed, then set them again */
   int canvas_w = env->extract_integer(env, env->funcall(env, EMACS_SYM("plist-get"), 2,
 							(emacs_value[]){ canvas_plist, EMACS_SYM(":data-width") }));
   int canvas_h = env->extract_integer(env, env->funcall(env, EMACS_SYM("plist-get"), 2,
@@ -752,7 +750,7 @@ display_cached_page(emacs_env *env, CachedPage *cp, emacs_value overlay)
     }
 
   pthread_mutex_lock(&cp->mutex);
-  // Get pointer to current canvas' pixel data
+  /* Get pointer to current canvas' pixel data */
   uint32_t *canvas_pixel = env->canvas_data(env, canvas);
   if (!canvas_pixel)
     {

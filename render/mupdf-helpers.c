@@ -1,23 +1,21 @@
-// Helper functions that complement the MuPDF C API
+/* Helper functions that complement the MuPDF C API
 
-//
-// Copyright (C) 2025-2026 Free Software Foundation, Inc.
+Copyright (C) 2025-2026 Free Software Foundation, Inc.
 
-// Author: Divya Ranjan Pattanaik <divya@dialetheia.xyz>
+Author: Divya Ranjan Pattanaik <divya@dialetheia.xyz>
 
-//
-// This program is free software: you can redistribute it and/or modify
-// it under the terms of the GNU General Public License as published by
-// the Free Software Foundation, either version 3 of the License, or
-// any later version.
-//
-// This program is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-// GNU General Public License for more details.
-//
-// You should have received a copy of the GNU General Public License
-// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.  */
 
 #include "mupdf-helpers.h"
 #include "render-core.h"
@@ -32,7 +30,7 @@
 void
 reset_doc_state(DocState *state)
 {
-  // We need to preserve these across resets
+  /* We need to preserve these across resets */
   int current_active_jobs = state->active_jobs;
   bool current_is_reloading = state->is_reloading;
 
@@ -292,7 +290,7 @@ free_doc_state(DocState *state)
   if (!state)
     return;
 
-  // Drop MuPDF objects
+  /* Drop MuPDF objects */
   if (state->outline)
     {
       fz_drop_outline(state->ctx, state->outline);
@@ -309,18 +307,18 @@ free_doc_state(DocState *state)
       state->ctx = NULL;
     }
 
-  // Free path
+  /* Free path */
   if (state->path)
     {
       free(state->path);
       state->path = NULL;
     }
 
-  // Free the state struct itself
+  /* Free the state struct itself */
   free(state);
 }
 
-// Cache window slot helpers
+/* Cache window slot helpers */
 
 /**
  * Clear only the rasterize data from a slot (CachedPage), keeping

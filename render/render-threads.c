@@ -31,9 +31,9 @@ ThreadPool g_thread_pool;
 void
 job_queue_init(JobQueue *queue)
 {
-	queue->head = queue->tail = NULL;
-	pthread_mutex_init(&queue->q_mutex, NULL);
-	pthread_cond_init(&queue->q_cond, NULL);
+  queue->head = queue->tail = NULL;
+  pthread_mutex_init(&queue->q_mutex, NULL);
+  pthread_cond_init(&queue->q_cond, NULL);
 }
 
 /**
@@ -47,8 +47,8 @@ job_queue_init(JobQueue *queue)
 void
 job_queue_destroy(JobQueue *queue)
 {
-	pthread_mutex_destroy(&queue->q_mutex);
-	pthread_cond_destroy(&queue->q_cond);
+  pthread_mutex_destroy(&queue->q_mutex);
+  pthread_cond_destroy(&queue->q_cond);
 }
 
 /**
@@ -63,15 +63,15 @@ job_queue_destroy(JobQueue *queue)
 void
 job_queue_push(JobQueue *queue, ThreadJob *job)
 {
-	job->next = NULL;
-	pthread_mutex_lock(&queue->q_mutex);
-	if (queue->tail)
-		queue->tail->next = job;
-	else
-		queue->head = job;
-	queue->tail = job;
-	pthread_cond_signal(&queue->q_cond);
-	pthread_mutex_unlock(&queue->q_mutex);
+  job->next = NULL;
+  pthread_mutex_lock(&queue->q_mutex);
+  if (queue->tail)
+    queue->tail->next = job;
+  else
+    queue->head = job;
+  queue->tail = job;
+  pthread_cond_signal(&queue->q_cond);
+  pthread_mutex_unlock(&queue->q_mutex);
 }
 
 /**
@@ -86,15 +86,15 @@ job_queue_push(JobQueue *queue, ThreadJob *job)
 ThreadJob *
 job_queue_pop(JobQueue *queue)
 {
-	pthread_mutex_lock(&queue->q_mutex);
-	while (!queue->head || queue->head == NULL) // Waiting for work
-		pthread_cond_wait(&queue->q_cond, &queue->q_mutex);
-	ThreadJob *job = queue->head;
-	queue->head = job->next;
-	if (!queue->head) // If there's no next job, set NULL
-		queue->tail = NULL;
-	pthread_mutex_unlock(&queue->q_mutex);
-	return job;
+  pthread_mutex_lock(&queue->q_mutex);
+  while (!queue->head || queue->head == NULL) // Waiting for work
+    pthread_cond_wait(&queue->q_cond, &queue->q_mutex);
+  ThreadJob *job = queue->head;
+  queue->head = job->next;
+  if (!queue->head) // If there's no next job, set NULL
+    queue->tail = NULL;
+  pthread_mutex_unlock(&queue->q_mutex);
+  return job;
 }
 
 /**
@@ -111,52 +111,52 @@ job_queue_pop(JobQueue *queue)
 void *
 thread_routine(void *arg)
 {
-	ThreadPool *pool = (ThreadPool *)arg;
+  ThreadPool *pool = (ThreadPool *)arg;
 
-	while (1)
-		{
-			// Try to become the leader
-			pthread_mutex_lock(&pool->leader_mutex);
-			while (pool->leader_exists)
-				{
-					pthread_cond_wait(&pool->leader_cond,
-							  &pool->leader_mutex);
-				}
+  while (1)
+    {
+      // Try to become the leader
+      pthread_mutex_lock(&pool->leader_mutex);
+      while (pool->leader_exists)
+	{
+	  pthread_cond_wait(&pool->leader_cond,
+			    &pool->leader_mutex);
+	}
 
-			// Become leader
-			pool->leader_exists = 1;
-			pthread_mutex_unlock(&pool->leader_mutex);
+      // Become leader
+      pool->leader_exists = 1;
+      pthread_mutex_unlock(&pool->leader_mutex);
 
-			// Fetch a task
-			ThreadJob *job = job_queue_pop(&pool->job_queue);
+      // Fetch a task
+      ThreadJob *job = job_queue_pop(&pool->job_queue);
 
-			if (!job || job == NULL)
-				{
-					// Hand off leadership and continue loop so other
-					// threads can become leader
-					pthread_mutex_lock(&pool->leader_mutex);
-					pool->leader_exists = 0;
-					pthread_cond_signal(&pool->leader_cond);
-					pthread_mutex_unlock(&pool->leader_mutex);
-					continue;
-				}
+      if (!job || job == NULL)
+	{
+	  // Hand off leadership and continue loop so other
+	  // threads can become leader
+	  pthread_mutex_lock(&pool->leader_mutex);
+	  pool->leader_exists = 0;
+	  pthread_cond_signal(&pool->leader_cond);
+	  pthread_mutex_unlock(&pool->leader_mutex);
+	  continue;
+	}
 
-			// Hand off leadership
-			pthread_mutex_lock(&pool->leader_mutex);
-			pool->leader_exists = 0;
-			pthread_cond_signal(&pool->leader_cond);
-			pthread_mutex_unlock(&pool->leader_mutex);
+      // Hand off leadership
+      pthread_mutex_lock(&pool->leader_mutex);
+      pool->leader_exists = 0;
+      pthread_cond_signal(&pool->leader_cond);
+      pthread_mutex_unlock(&pool->leader_mutex);
 
-			if (!job->func)
-				{
-					free(job);
-					break;
-				}
+      if (!job->func)
+	{
+	  free(job);
+	  break;
+	}
 
-			job->func(job->arg);
-		}
+      job->func(job->arg);
+    }
 
-	return NULL;
+  return NULL;
 }
 
 /**
@@ -170,13 +170,13 @@ thread_routine(void *arg)
 void
 threadpool_init(ThreadPool *pool)
 {
-	pool->leader_exists = 0;
-	pthread_mutex_init(&pool->leader_mutex, NULL);
-	pthread_cond_init(&pool->leader_cond, NULL);
-	job_queue_init(&pool->job_queue);
+  pool->leader_exists = 0;
+  pthread_mutex_init(&pool->leader_mutex, NULL);
+  pthread_cond_init(&pool->leader_cond, NULL);
+  job_queue_init(&pool->job_queue);
 
-	for (int i = 0; i < MAX_POOL_SIZE; i++)
-		pthread_create(&pool->threads[i], NULL, thread_routine, pool);
+  for (int i = 0; i < MAX_POOL_SIZE; i++)
+    pthread_create(&pool->threads[i], NULL, thread_routine, pool);
 }
 
 /**
@@ -190,15 +190,15 @@ threadpool_init(ThreadPool *pool)
 void
 threadpool_shutdown(ThreadPool *pool)
 {
-	fprintf(stderr,
-		"Joining %d threads and shutting down the thread pool...\n",
-		MAX_POOL_SIZE);
-	for (int i = 0; i < MAX_POOL_SIZE; i++)
-		pthread_join(pool->threads[i], NULL);
-	fprintf(stderr, "Destroying the thread job queue..\n");
-	job_queue_destroy(&pool->job_queue);
-	pthread_mutex_destroy(&pool->leader_mutex);
-	pthread_cond_destroy(&pool->leader_cond);
+  fprintf(stderr,
+	  "Joining %d threads and shutting down the thread pool...\n",
+	  MAX_POOL_SIZE);
+  for (int i = 0; i < MAX_POOL_SIZE; i++)
+    pthread_join(pool->threads[i], NULL);
+  fprintf(stderr, "Destroying the thread job queue..\n");
+  job_queue_destroy(&pool->job_queue);
+  pthread_mutex_destroy(&pool->leader_mutex);
+  pthread_cond_destroy(&pool->leader_cond);
 }
 
 // Thread job helpers
@@ -217,10 +217,10 @@ threadpool_shutdown(ThreadPool *pool)
 void
 submit_job(void *(*func)(void *arg), void *arg, ThreadPool *pool)
 {
-	ThreadJob *job = (ThreadJob *)malloc(sizeof(*job));
-	job->func = func;
-	job->arg = arg;
-	job_queue_push(&pool->job_queue, job);
+  ThreadJob *job = (ThreadJob *)malloc(sizeof(*job));
+  job->func = func;
+  job->arg = arg;
+  job_queue_push(&pool->job_queue, job);
 }
 
 /* Submit a draw_page_thread render job */
@@ -231,84 +231,84 @@ submit_render_job(DocState *doc_state,
                   CachedPage *cp,
                   DocPage *dp)
 {
-	if (!doc_state || !win_state || !cp || !dp)
-		return false;
+  if (!doc_state || !win_state || !cp || !dp)
+    return false;
 
-	// Job-owned DocPage reference
-	atomic_fetch_add(&dp->refcount, 1);
+  // Job-owned DocPage reference
+  atomic_fetch_add(&dp->refcount, 1);
 
-	// Count the job at submission time, not at start time
-	atomic_fetch_add(&doc_state->active_jobs, 1);
-	atomic_fetch_add(&win_state->active_jobs, 1);
+  // Count the job at submission time, not at start time
+  atomic_fetch_add(&doc_state->active_jobs, 1);
+  atomic_fetch_add(&win_state->active_jobs, 1);
 
-	DrawThreadArgs *args = malloc(sizeof(DrawThreadArgs));
+  DrawThreadArgs *args = malloc(sizeof(DrawThreadArgs));
 
-	if (!args)
-		{
-			release_doc_page(doc_state, dp);
-			atomic_fetch_sub(&doc_state->active_jobs, 1);
-			atomic_fetch_sub(&win_state->active_jobs, 1);
-			return false;
-		}
+  if (!args)
+    {
+      release_doc_page(doc_state, dp);
+      atomic_fetch_sub(&doc_state->active_jobs, 1);
+      atomic_fetch_sub(&win_state->active_jobs, 1);
+      return false;
+    }
 
-	args->doc_state = doc_state;
-	args->win_state = win_state;
-	args->cp        = cp;
-	args->dp        = dp;
+  args->doc_state = doc_state;
+  args->win_state = win_state;
+  args->cp        = cp;
+  args->dp        = dp;
 
-	pthread_mutex_lock(&cp->mutex);
-	cp->status = PAGE_STATUS_RENDERING;
-	pthread_mutex_unlock(&cp->mutex);
+  pthread_mutex_lock(&cp->mutex);
+  cp->status = PAGE_STATUS_RENDERING;
+  pthread_mutex_unlock(&cp->mutex);
 
-	submit_job(draw_page_thread, args, &g_thread_pool);
-	return true;
+  submit_job(draw_page_thread, args, &g_thread_pool);
+  return true;
 }
 
 void
 wait_for_win_jobs(EmacsWinState *win_state)
 {
-	if (!win_state)
-		return;
+  if (!win_state)
+    return;
 
-	while (atomic_load(&win_state->active_jobs) > 0)
-		{
-			struct timespec ts = {0, 1000000};
-			nanosleep(&ts, NULL);
-		}
+  while (atomic_load(&win_state->active_jobs) > 0)
+    {
+      struct timespec ts = {0, 1000000};
+      nanosleep(&ts, NULL);
+    }
 }
 
 void
 wait_for_doc_jobs(DocState *doc_state)
 {
-	if (!doc_state)
-		return;
+  if (!doc_state)
+    return;
 
-	while (atomic_load(&doc_state->active_jobs) > 0)
-		{
-			struct timespec ts = {0, 1000000};
-			nanosleep(&ts, NULL);
-		}
+  while (atomic_load(&doc_state->active_jobs) > 0)
+    {
+      struct timespec ts = {0, 1000000};
+      nanosleep(&ts, NULL);
+    }
 }
 
 bool
 wait_for_cached_page(CachedPage *cp)
 {
-	if (!cp)
-		return false;
+  if (!cp)
+    return false;
 
-	pthread_mutex_lock(&cp->mutex);
+  pthread_mutex_lock(&cp->mutex);
 
-	while (cp->status == PAGE_STATUS_EMPTY ||
-	       cp->status == PAGE_STATUS_RENDERING)
-		{
-			pthread_cond_wait(&cp->cond, &cp->mutex);
-		}
+  while (cp->status == PAGE_STATUS_EMPTY ||
+	 cp->status == PAGE_STATUS_RENDERING)
+    {
+      pthread_cond_wait(&cp->cond, &cp->mutex);
+    }
 
-	bool ok = (cp->status == PAGE_STATUS_READY &&
-		   cp->pixels != NULL &&
-		   cp->img_size > 0);
+  bool ok = (cp->status == PAGE_STATUS_READY &&
+	     cp->pixels != NULL &&
+	     cp->img_size > 0);
 
-	pthread_mutex_unlock(&cp->mutex);
+  pthread_mutex_unlock(&cp->mutex);
 
-	return ok;
+  return ok;
 }

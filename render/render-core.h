@@ -37,10 +37,10 @@ extern pthread_mutex_t g_mupdf_mutex[FZ_LOCK_MAX];
 
 typedef enum
 {
-	PAGE_STATUS_EMPTY,
-	PAGE_STATUS_RENDERING,
-	PAGE_STATUS_READY,
-	PAGE_STATUS_ERROR
+  PAGE_STATUS_EMPTY,
+  PAGE_STATUS_RENDERING,
+  PAGE_STATUS_READY,
+  PAGE_STATUS_ERROR
 } PageStatus;
 
 /*************************************************************/
@@ -56,12 +56,12 @@ typedef enum
 
 typedef struct
 {
-	int page_num;
-	fz_display_list *display_list;
-	fz_rect bbox;
-	bool ready;
-	atomic_int refcount;
-	pthread_mutex_t mutex;
+  int page_num;
+  fz_display_list *display_list;
+  fz_rect bbox;
+  bool ready;
+  atomic_int refcount;
+  pthread_mutex_t mutex;
 } DocPage;
 
 /************************************************************************/
@@ -74,20 +74,20 @@ typedef struct
 
 typedef struct
 {
-	fz_context *ctx;
-	fz_locks_context locks;
-	fz_document *doc;
+  fz_context *ctx;
+  fz_locks_context locks;
+  fz_document *doc;
 
-	DocPage *doc_pages;
+  DocPage *doc_pages;
 
-	char *path;
-	int pagecount;
-	fz_outline *outline;
-	float frame_scale; // Emacs' frame-scale-factor
-	int invert;
+  char *path;
+  int pagecount;
+  fz_outline *outline;
+  float frame_scale; // Emacs' frame-scale-factor
+  int invert;
 
-	atomic_int active_jobs;
-	bool is_reloading;
+  atomic_int active_jobs;
+  bool is_reloading;
 } DocState;
 
 /**************************************************************/
@@ -100,13 +100,13 @@ typedef struct
 
 typedef struct
 {
-	int page_num;
-	int imgw, imgh;
-	uint32_t *pixels;
-	size_t img_size;
-	PageStatus status;
-	pthread_mutex_t mutex;
-	pthread_cond_t cond;
+  int page_num;
+  int imgw, imgh;
+  uint32_t *pixels;
+  size_t img_size;
+  PageStatus status;
+  pthread_mutex_t mutex;
+  pthread_cond_t cond;
 } CachedPage;
 
 /**********************************************************************/
@@ -118,19 +118,19 @@ typedef struct
 
 typedef struct
 {
-	DocState *doc_state;
+  DocState *doc_state;
 
-	float resolution;
-	int rotate;
+  float resolution;
+  int rotate;
 
-	int current_page_number;
-	int current_window_index;
+  int current_page_number;
+  int current_window_index;
 
-	CachedPage *cache_window[MAX_CACHE_SIZE];
-	CachedPage *current_cached_page;
+  CachedPage *cache_window[MAX_CACHE_SIZE];
+  CachedPage *current_cached_page;
 
-	atomic_int active_jobs;
-	bool closing;
+  atomic_int active_jobs;
+  bool closing;
 } EmacsWinState;
 
 int

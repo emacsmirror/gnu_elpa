@@ -27,33 +27,33 @@
 
 typedef struct ThreadJob
 {
-	void *(*func)(void *arg);
-	void *arg;
-	struct ThreadJob *next;
+  void *(*func)(void *arg);
+  void *arg;
+  struct ThreadJob *next;
 } ThreadJob;
 
 typedef struct TaskQueue
 {
-	ThreadJob *head, *tail;
-	pthread_mutex_t q_mutex;
-	pthread_cond_t q_cond;
+  ThreadJob *head, *tail;
+  pthread_mutex_t q_mutex;
+  pthread_cond_t q_cond;
 } JobQueue;
 
 typedef struct
 {
-	pthread_t threads[MAX_POOL_SIZE];
-	pthread_mutex_t leader_mutex;
-	pthread_cond_t leader_cond;
-	int leader_exists;
-	JobQueue job_queue;
+  pthread_t threads[MAX_POOL_SIZE];
+  pthread_mutex_t leader_mutex;
+  pthread_cond_t leader_cond;
+  int leader_exists;
+  JobQueue job_queue;
 } ThreadPool;
 
 typedef struct
 {
-	DocState *doc_state;
-	EmacsWinState *win_state;
-	CachedPage *cp;
-	DocPage *dp;
+  DocState *doc_state;
+  EmacsWinState *win_state;
+  CachedPage *cp;
+  DocPage *dp;
 } DrawThreadArgs;
 
 extern ThreadPool g_thread_pool;

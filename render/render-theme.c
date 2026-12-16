@@ -40,20 +40,20 @@ emacs_value
 emacs_doc_invert(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 		 void *data)
 {
-	(void)nargs;
-	(void)data;
+  (void)nargs;
+  (void)data;
 
-	DocState *doc_state = get_doc_state_ptr(env);
+  DocState *doc_state = get_doc_state_ptr(env);
 
-	if (!doc_state)
-		{
-			emacs_message(env, "No valid DocState user pointer found.");
-			return EMACS_NIL;
-		}
+  if (!doc_state)
+    {
+      emacs_message(env, "No valid DocState user pointer found.");
+      return EMACS_NIL;
+    }
 
-	int invert = env->extract_integer(env, args[0]);
+  int invert = env->extract_integer(env, args[0]);
 
-	doc_state->invert = invert ? 1 : 0;
+  doc_state->invert = invert ? 1 : 0;
 
-	return EMACS_T;
+  return EMACS_T;
 }

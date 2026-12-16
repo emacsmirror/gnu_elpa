@@ -41,53 +41,53 @@ pthread_mutex_t g_mupdf_mutex[FZ_LOCK_MAX];
 int
 load_page_dl(DocState *state, DocPage *dp)
 {
-	if (!state || !dp)
-		return EXIT_FAILURE;
-	if (dp->ready)
-		return EXIT_SUCCESS;
+  if (!state || !dp)
+    return EXIT_FAILURE;
+  if (dp->ready)
+    return EXIT_SUCCESS;
 
-	pthread_mutex_lock(&dp->mutex);
+  pthread_mutex_lock(&dp->mutex);
 
-	/* Another thread may have loaded it while we waited */
-	if (dp->ready)
-		{
-			pthread_mutex_unlock(&dp->mutex);
-			return EXIT_SUCCESS;
-		}
+  /* Another thread may have loaded it while we waited */
+  if (dp->ready)
+    {
+      pthread_mutex_unlock(&dp->mutex);
+      return EXIT_SUCCESS;
+    }
 
-	fz_context *ctx = fz_clone_context(state->ctx);
-	if (!ctx)
-		{
-			pthread_mutex_unlock(&dp->mutex);
-			return EXIT_FAILURE;
-		}
+  fz_context *ctx = fz_clone_context(state->ctx);
+  if (!ctx)
+    {
+      pthread_mutex_unlock(&dp->mutex);
+      return EXIT_FAILURE;
+    }
 
-	fz_page *loaded_page = NULL;
-	bool success = false;
+  fz_page *loaded_page = NULL;
+  bool success = false;
 
-	fz_try(ctx)
-		{
-			loaded_page = fz_load_page(ctx, state->doc, dp->page_num);
-			dp->bbox = fz_bound_page(ctx, loaded_page);
-			dp->display_list =
-				fz_new_display_list_from_page(ctx, loaded_page);
-			dp->ready = true;
-			success = true;
-		}
-	fz_always(ctx)
-		{
-			if (loaded_page)
-				fz_drop_page(ctx, loaded_page);
-		}
-	fz_catch(ctx)
-		{
-			success = false;
-		}
+  fz_try(ctx)
+    {
+      loaded_page = fz_load_page(ctx, state->doc, dp->page_num);
+      dp->bbox = fz_bound_page(ctx, loaded_page);
+      dp->display_list =
+	fz_new_display_list_from_page(ctx, loaded_page);
+      dp->ready = true;
+      success = true;
+    }
+  fz_always(ctx)
+    {
+      if (loaded_page)
+	fz_drop_page(ctx, loaded_page);
+    }
+  fz_catch(ctx)
+    {
+      success = false;
+    }
 
-	fz_drop_context(ctx);
-	pthread_mutex_unlock(&dp->mutex);
+  fz_drop_context(ctx);
+  pthread_mutex_unlock(&dp->mutex);
 
-	return success ? EXIT_SUCCESS : EXIT_FAILURE;
+  return success ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
 /**
@@ -104,119 +104,119 @@ load_page_dl(DocState *state, DocPage *dp)
 void *
 draw_page_thread(void *arg)
 {
-	DrawThreadArgs *args = arg;
-	if (!args)
-		return NULL;
+  DrawThreadArgs *args = arg;
+  if (!args)
+    return NULL;
 
-	DocState *doc_state = args->doc_state;
-	EmacsWinState *win_state = args->win_state;
-	CachedPage *cp = args->cp;
-	DocPage *dp = args->dp;
+  DocState *doc_state = args->doc_state;
+  EmacsWinState *win_state = args->win_state;
+  CachedPage *cp = args->cp;
+  DocPage *dp = args->dp;
 
-	fz_context *ctx = NULL;
-	fz_pixmap *pixmap = NULL;
-	fz_device *dev = NULL;
-	uint32_t *pixels = NULL;
-	size_t img_size = 0;
-	int pix_w = 0, pix_h = 0;
-	bool render_ok = false;
+  fz_context *ctx = NULL;
+  fz_pixmap *pixmap = NULL;
+  fz_device *dev = NULL;
+  uint32_t *pixels = NULL;
+  size_t img_size = 0;
+  int pix_w = 0, pix_h = 0;
+  bool render_ok = false;
 
-	if (!doc_state || !win_state || !cp || !dp)
-		goto cleanup;
+  if (!doc_state || !win_state || !cp || !dp)
+    goto cleanup;
 
-	/* If the document is being reloaded/closed, or the window is closing,
-	   abort this job safely. */
-	if (doc_state->is_reloading || win_state->closing)
-		goto cleanup;
+  /* If the document is being reloaded/closed, or the window is closing,
+     abort this job safely. */
+  if (doc_state->is_reloading || win_state->closing)
+    goto cleanup;
 
-	/* If the page isn't ready then parse/load it. */
-	if (!dp->ready)
-		load_page_dl(doc_state, dp);
+  /* If the page isn't ready then parse/load it. */
+  if (!dp->ready)
+    load_page_dl(doc_state, dp);
 
-	if (!dp->ready || !dp->display_list)
-		goto cleanup;
+  if (!dp->ready || !dp->display_list)
+    goto cleanup;
 
-	ctx = fz_clone_context(doc_state->ctx);
-	if (!ctx)
-		goto cleanup;
+  ctx = fz_clone_context(doc_state->ctx);
+  if (!ctx)
+    goto cleanup;
 
-	float frame_scale = doc_state->frame_scale;
-	if (frame_scale <= 0.0f)
-		frame_scale = 1.0f;
+  float frame_scale = doc_state->frame_scale;
+  if (frame_scale <= 0.0f)
+    frame_scale = 1.0f;
 
-	fz_matrix ctm = fz_transform_page(
-					  dp->bbox, win_state->resolution / frame_scale, win_state->rotate);
+  fz_matrix ctm = fz_transform_page(
+				    dp->bbox, win_state->resolution / frame_scale, win_state->rotate);
 
-	fz_try(ctx)
-		{
-			fz_irect bbox = fz_round_rect(fz_transform_rect(fz_bound_display_list(ctx, dp->display_list), ctm));
-			pix_w = bbox.x1 - bbox.x0;
-			pix_h = bbox.y1 - bbox.y0;
-			img_size = (size_t)pix_w * (size_t)pix_h * 4;
-			pixels = malloc(img_size);
-			if (!pixels)
-				fz_throw(ctx, FZ_ERROR_SYSTEM, "out of memory");
+  fz_try(ctx)
+    {
+      fz_irect bbox = fz_round_rect(fz_transform_rect(fz_bound_display_list(ctx, dp->display_list), ctm));
+      pix_w = bbox.x1 - bbox.x0;
+      pix_h = bbox.y1 - bbox.y0;
+      img_size = (size_t)pix_w * (size_t)pix_h * 4;
+      pixels = malloc(img_size);
+      if (!pixels)
+	fz_throw(ctx, FZ_ERROR_SYSTEM, "out of memory");
 
-			pixmap = fz_new_pixmap_with_bbox_and_data(ctx, fz_device_bgr(ctx), bbox,
-								  NULL, 1, (unsigned char *)pixels);
-			fz_clear_pixmap_with_value(ctx, pixmap, 0xff);
+      pixmap = fz_new_pixmap_with_bbox_and_data(ctx, fz_device_bgr(ctx), bbox,
+						NULL, 1, (unsigned char *)pixels);
+      fz_clear_pixmap_with_value(ctx, pixmap, 0xff);
 
-			// Run the display list
-			dev = fz_new_draw_device(ctx, fz_identity, pixmap);
-			fz_run_display_list(ctx, dp->display_list, dev, ctm, fz_infinite_rect, NULL);
-			fz_close_device(ctx, dev);
+      // Run the display list
+      dev = fz_new_draw_device(ctx, fz_identity, pixmap);
+      fz_run_display_list(ctx, dp->display_list, dev, ctm, fz_infinite_rect, NULL);
+      fz_close_device(ctx, dev);
 
-			if (doc_state->invert)
-				{
-					fz_invert_pixmap_luminance(ctx, pixmap);
-					fz_gamma_pixmap(ctx, pixmap, 1 / 1.4f);
-				}
-			render_ok = true;
-		}
-	fz_always(ctx)
-		{
-			fz_drop_device(ctx, dev);
-			fz_drop_pixmap(ctx, pixmap);
-		}
-	fz_catch(ctx)
-		{
-			render_ok = false;
-		}
+      if (doc_state->invert)
+	{
+	  fz_invert_pixmap_luminance(ctx, pixmap);
+	  fz_gamma_pixmap(ctx, pixmap, 1 / 1.4f);
+	}
+      render_ok = true;
+    }
+  fz_always(ctx)
+    {
+      fz_drop_device(ctx, dev);
+      fz_drop_pixmap(ctx, pixmap);
+    }
+  fz_catch(ctx)
+    {
+      render_ok = false;
+    }
 
-	if (!render_ok)
-		goto cleanup;
+  if (!render_ok)
+    goto cleanup;
 
-	/* If the slot was invalidated while we were rendering, its status will
-	   no longer be PAGE_STATUS_RENDERING. In that case, discard the result. */
-	pthread_mutex_lock(&cp->mutex);
-	if (cp->status == PAGE_STATUS_RENDERING)
-		{
-			free(cp->pixels);
-			cp->pixels = pixels;
-			pixels = NULL;
-			cp->img_size = img_size;
-			cp->imgw = pix_w;
-			cp->imgh = pix_h;
-			cp->status = PAGE_STATUS_READY;
-			pthread_cond_signal(&cp->cond);
-		}
-	pthread_mutex_unlock(&cp->mutex);
+  /* If the slot was invalidated while we were rendering, its status will
+     no longer be PAGE_STATUS_RENDERING. In that case, discard the result. */
+  pthread_mutex_lock(&cp->mutex);
+  if (cp->status == PAGE_STATUS_RENDERING)
+    {
+      free(cp->pixels);
+      cp->pixels = pixels;
+      pixels = NULL;
+      cp->img_size = img_size;
+      cp->imgw = pix_w;
+      cp->imgh = pix_h;
+      cp->status = PAGE_STATUS_READY;
+      pthread_cond_signal(&cp->cond);
+    }
+  pthread_mutex_unlock(&cp->mutex);
 
  cleanup:
-	free(pixels);
-	if (ctx)
-		fz_drop_context(ctx);
-	if (dp)
-		release_doc_page(doc_state, dp);
-	if (cp && doc_state && win_state && !render_ok)
-		mark_cp_error_if_rendering(cp);
-	if (doc_state)
-		atomic_fetch_sub(&doc_state->active_jobs, 1);
-	if (win_state)
-		atomic_fetch_sub(&win_state->active_jobs, 1);
+  free(pixels);
+  if (ctx)
+    fz_drop_context(ctx);
+  if (dp)
+    release_doc_page(doc_state, dp);
+  if (cp && doc_state && win_state && !render_ok)
+    mark_cp_error_if_rendering(cp);
+  if (doc_state)
+    atomic_fetch_sub(&doc_state->active_jobs, 1);
+  if (win_state)
+    atomic_fetch_sub(&win_state->active_jobs, 1);
 
-	free(args);
-	return NULL;
+  free(args);
+  return NULL;
 }
 
 /**
@@ -231,110 +231,110 @@ draw_page_thread(void *arg)
 void
 build_cache_window(DocState *doc_state, EmacsWinState *win_state, int n)
 {
-	if (!doc_state || !win_state)
-		return;
-	if (!doc_state->doc_pages || doc_state->pagecount <= 0)
-		return;
+  if (!doc_state || !win_state)
+    return;
+  if (!doc_state->doc_pages || doc_state->pagecount <= 0)
+    return;
 
-	int pagecount = doc_state->pagecount;
-	if (n < 0)
-		n = 0;
-	if (n >= pagecount)
-		n = pagecount - 1;
+  int pagecount = doc_state->pagecount;
+  if (n < 0)
+    n = 0;
+  if (n >= pagecount)
+    n = pagecount - 1;
 
-	int start, end;
-	if (n < MAX_CACHE_WINDOW_SIZE)
-		{
-			start = 0;
-			end = n + MAX_CACHE_WINDOW_SIZE;
-			if (end >= pagecount)
-				end = pagecount - 1;
-		}
-	else if (n > (pagecount - 1) - MAX_CACHE_WINDOW_SIZE)
-		{
-			end = pagecount - 1;
-			start = n - MAX_CACHE_WINDOW_SIZE;
-			if (start < 0)
-				start = 0;
-		}
-	else
-		{
-			start = n - MAX_CACHE_WINDOW_SIZE;
-			end = n + MAX_CACHE_WINDOW_SIZE;
-		}
+  int start, end;
+  if (n < MAX_CACHE_WINDOW_SIZE)
+    {
+      start = 0;
+      end = n + MAX_CACHE_WINDOW_SIZE;
+      if (end >= pagecount)
+	end = pagecount - 1;
+    }
+  else if (n > (pagecount - 1) - MAX_CACHE_WINDOW_SIZE)
+    {
+      end = pagecount - 1;
+      start = n - MAX_CACHE_WINDOW_SIZE;
+      if (start < 0)
+	start = 0;
+    }
+  else
+    {
+      start = n - MAX_CACHE_WINDOW_SIZE;
+      end = n + MAX_CACHE_WINDOW_SIZE;
+    }
 
-	win_state->current_page_number = n;
-	win_state->current_window_index = n - start;
+  win_state->current_page_number = n;
+  win_state->current_window_index = n - start;
 
-	CachedPage *slot_for[MAX_CACHE_SIZE] = { NULL }; /* page start+k -> slot */
-	bool used[MAX_CACHE_SIZE] = { false };
+  CachedPage *slot_for[MAX_CACHE_SIZE] = { NULL }; /* page start+k -> slot */
+  bool used[MAX_CACHE_SIZE] = { false };
 
-	/* Keep slots that already hold a page inside the new window.  */
-	for (int i = 0; i < MAX_CACHE_SIZE; ++i)
-		{
-			CachedPage *cp = win_state->cache_window[i];
-			if (!cp)
-				continue;
-			pthread_mutex_lock(&cp->mutex);
-			int p = cp->page_num;
-			pthread_mutex_unlock(&cp->mutex);
-			if (p >= start && p <= end && !slot_for[p - start])
-				{
-					slot_for[p - start] = cp;
-					used[i] = true;
-				}
-		}
+  /* Keep slots that already hold a page inside the new window.  */
+  for (int i = 0; i < MAX_CACHE_SIZE; ++i)
+    {
+      CachedPage *cp = win_state->cache_window[i];
+      if (!cp)
+	continue;
+      pthread_mutex_lock(&cp->mutex);
+      int p = cp->page_num;
+      pthread_mutex_unlock(&cp->mutex);
+      if (p >= start && p <= end && !slot_for[p - start])
+	{
+	  slot_for[p - start] = cp;
+	  used[i] = true;
+	}
+    }
 
-	/* Everything else leaves the window.  */
-	for (int i = 0; i < MAX_CACHE_SIZE; ++i)
-		if (!used[i] && win_state->cache_window[i])
-			clear_cp_and_release(doc_state, win_state->cache_window[i]);
+  /* Everything else leaves the window.  */
+  for (int i = 0; i < MAX_CACHE_SIZE; ++i)
+    if (!used[i] && win_state->cache_window[i])
+      clear_cp_and_release(doc_state, win_state->cache_window[i]);
 
-	/* Fill missing pages and (re)render, nearest first.  */
-	int free_i = 0;
-	for (int d = 0; d <= MAX_CACHE_SIZE; ++d)
-		for (int sign = 1; sign >= -1; sign -= 2)
-			{
-				if (d == 0 && sign < 0)
-					continue;
-				int idx = n + sign * d;
-				if (idx < start || idx > end)
-					continue;
+  /* Fill missing pages and (re)render, nearest first.  */
+  int free_i = 0;
+  for (int d = 0; d <= MAX_CACHE_SIZE; ++d)
+    for (int sign = 1; sign >= -1; sign -= 2)
+      {
+	if (d == 0 && sign < 0)
+	  continue;
+	int idx = n + sign * d;
+	if (idx < start || idx > end)
+	  continue;
 
-				CachedPage *cp = slot_for[idx - start];
-				if (!cp)
-					{
-						while (free_i < MAX_CACHE_SIZE
-						       && (used[free_i] || !win_state->cache_window[free_i]))
-							free_i++;
-						if (free_i == MAX_CACHE_SIZE)
-							continue;
-						cp = win_state->cache_window[free_i];
-						used[free_i] = true;
-						slot_for[idx - start] = cp;
+	CachedPage *cp = slot_for[idx - start];
+	if (!cp)
+	  {
+	    while (free_i < MAX_CACHE_SIZE
+		   && (used[free_i] || !win_state->cache_window[free_i]))
+	      free_i++;
+	    if (free_i == MAX_CACHE_SIZE)
+	      continue;
+	    cp = win_state->cache_window[free_i];
+	    used[free_i] = true;
+	    slot_for[idx - start] = cp;
 
-						if (!acquire_doc_page(doc_state, idx))
-							{
-								mark_cp_error(cp);
-								continue;
-							}
-						pthread_mutex_lock(&cp->mutex);
-						cp->page_num = idx;
-						pthread_mutex_unlock(&cp->mutex);
-					}
+	    if (!acquire_doc_page(doc_state, idx))
+	      {
+		mark_cp_error(cp);
+		continue;
+	      }
+	    pthread_mutex_lock(&cp->mutex);
+	    cp->page_num = idx;
+	    pthread_mutex_unlock(&cp->mutex);
+	  }
 
-				pthread_mutex_lock(&cp->mutex);
-				bool needs_render = (cp->status == PAGE_STATUS_EMPTY
-						     || cp->status == PAGE_STATUS_ERROR);
-				pthread_mutex_unlock(&cp->mutex);
+	pthread_mutex_lock(&cp->mutex);
+	bool needs_render = (cp->status == PAGE_STATUS_EMPTY
+			     || cp->status == PAGE_STATUS_ERROR);
+	pthread_mutex_unlock(&cp->mutex);
 
-				if (needs_render
-				    && !submit_render_job(doc_state, win_state, cp,
-							  &doc_state->doc_pages[idx]))
-					mark_cp_error(cp);
-			}
+	if (needs_render
+	    && !submit_render_job(doc_state, win_state, cp,
+				  &doc_state->doc_pages[idx]))
+	  mark_cp_error(cp);
+      }
 
-	win_state->current_cached_page = slot_for[n - start];
+  win_state->current_cached_page = slot_for[n - start];
 }
 
 /**
@@ -344,16 +344,16 @@ build_cache_window(DocState *doc_state, EmacsWinState *win_state, int n)
 void
 slide_cache_window_forward(DocState *doc_state, EmacsWinState *win_state)
 {
-	if (!doc_state || !win_state)
-		return;
+  if (!doc_state || !win_state)
+    return;
 
-	if (doc_state->pagecount <= 0)
-		return;
+  if (doc_state->pagecount <= 0)
+    return;
 
-	wait_for_win_jobs(win_state);
-	int n = win_state->current_page_number + 1;
-	if (n < doc_state->pagecount)
-		build_cache_window(doc_state, win_state, n);
+  wait_for_win_jobs(win_state);
+  int n = win_state->current_page_number + 1;
+  if (n < doc_state->pagecount)
+    build_cache_window(doc_state, win_state, n);
 }
 
 /**
@@ -363,16 +363,16 @@ slide_cache_window_forward(DocState *doc_state, EmacsWinState *win_state)
 void
 slide_cache_window_backward(DocState *doc_state, EmacsWinState *win_state)
 {
-	if (!doc_state || !win_state)
-		return;
+  if (!doc_state || !win_state)
+    return;
 
-	if (doc_state->pagecount <= 0)
-		return;
+  if (doc_state->pagecount <= 0)
+    return;
 
-	wait_for_win_jobs(win_state);
-	int n = win_state->current_page_number - 1;
-	if (n >= 0)
-		build_cache_window(doc_state, win_state, n);
+  wait_for_win_jobs(win_state);
+  int n = win_state->current_page_number - 1;
+  if (n >= 0)
+    build_cache_window(doc_state, win_state, n);
 }
 
 /**
@@ -389,205 +389,205 @@ slide_cache_window_backward(DocState *doc_state, EmacsWinState *win_state)
 emacs_value
 emacs_load_doc(emacs_env *env, ptrdiff_t nargs, emacs_value *args, void *data)
 {
-	(void)data;
+  (void)data;
 
-	size_t str_length = 0;
-	int start_page = 0;
+  size_t str_length = 0;
+  int start_page = 0;
 
-	assert(3 == nargs);
+  assert(3 == nargs);
 
-	start_page = env->extract_integer(env, args[1]);
+  start_page = env->extract_integer(env, args[1]);
 
-	if (start_page < 0) start_page = 0;
+  if (start_page < 0) start_page = 0;
 
-	DocState *old_state = get_doc_state_ptr(env);
+  DocState *old_state = get_doc_state_ptr(env);
 
-	if (old_state)
-		{
-			old_state->is_reloading = true;
+  if (old_state)
+    {
+      old_state->is_reloading = true;
 
-			clear_all_overlays(env);
+      clear_all_overlays(env);
 
-			clear_doc_state_ptr(env);
-			wait_for_doc_jobs(old_state);
-			free_doc_state(old_state);
-		}
+      clear_doc_state_ptr(env);
+      wait_for_doc_jobs(old_state);
+      free_doc_state(old_state);
+    }
 
-	emacs_value curr_win = EMACS_CURR_WIN;
-	emacs_value current_doc_overlay = EMACS_NIL;
+  emacs_value curr_win = EMACS_CURR_WIN;
+  emacs_value current_doc_overlay = EMACS_NIL;
 
-	DocState *doc_state = NULL;
-	EmacsWinState *win_state = NULL;
+  DocState *doc_state = NULL;
+  EmacsWinState *win_state = NULL;
 
-	current_doc_overlay = init_overlay(env, curr_win);
+  current_doc_overlay = init_overlay(env, curr_win);
 
-	if (env->eq(env, current_doc_overlay, EMACS_NIL))
-		{
-			emacs_message(env, "Failed to create emureader overlay.");
-			return EMACS_NIL;
-		}
+  if (env->eq(env, current_doc_overlay, EMACS_NIL))
+    {
+      emacs_message(env, "Failed to create emureader overlay.");
+      return EMACS_NIL;
+    }
 
-	doc_state = init_doc_state_ptr(env);
+  doc_state = init_doc_state_ptr(env);
 
-	if (!doc_state)
-		{
-			emacs_message(env, "Document cannot be loaded into memory.");
-			goto cleanup;
-		}
+  if (!doc_state)
+    {
+      emacs_message(env, "Document cannot be loaded into memory.");
+      goto cleanup;
+    }
 
-	reset_doc_state(doc_state);
+  reset_doc_state(doc_state);
 
-	int invert = env->extract_integer(env, args[2]);
-	doc_state->invert = invert ? 1 : 0;
+  int invert = env->extract_integer(env, args[2]);
+  doc_state->invert = invert ? 1 : 0;
 
-	win_state = init_win_state_ptr(env, doc_state, curr_win);
+  win_state = init_win_state_ptr(env, doc_state, curr_win);
 
-	if (!win_state)
-		{
-			emacs_message(env, "Window state couldn't be initialized.");
-			goto cleanup;
-		}
+  if (!win_state)
+    {
+      emacs_message(env, "Window state couldn't be initialized.");
+      goto cleanup;
+    }
 
-	if (!elisp_2_c_str(env, args[0], &doc_state->path, &str_length))
-		{
-			emacs_message(env,
-				      "Failed to convert Emacs string to C string.");
-			goto cleanup;
-		}
+  if (!elisp_2_c_str(env, args[0], &doc_state->path, &str_length))
+    {
+      emacs_message(env,
+		    "Failed to convert Emacs string to C string.");
+      goto cleanup;
+    }
 
-	if (init_main_ctx(doc_state) == EXIT_FAILURE)
-		{
-			emacs_message(env, "Failed to initialize MuPDF context.");
-			goto cleanup;
-		}
+  if (init_main_ctx(doc_state) == EXIT_FAILURE)
+    {
+      emacs_message(env, "Failed to initialize MuPDF context.");
+      goto cleanup;
+    }
 
-	if (load_mupdf_doc(doc_state) == EXIT_FAILURE)
-		{
-			emacs_message(env,
-				      "The document could not be loaded by MuPDF.");
-			goto cleanup;
-		}
+  if (load_mupdf_doc(doc_state) == EXIT_FAILURE)
+    {
+      emacs_message(env,
+		    "The document could not be loaded by MuPDF.");
+      goto cleanup;
+    }
 
-	if (doc_state->pagecount <= 0)
-		{
-			emacs_message(env, "The document has no pages.");
-			goto cleanup;
-		}
+  if (doc_state->pagecount <= 0)
+    {
+      emacs_message(env, "The document has no pages.");
+      goto cleanup;
+    }
 
-	outline2plist(env, doc_state, doc_state->outline);
+  outline2plist(env, doc_state, doc_state->outline);
 
-	doc_state->frame_scale = get_frame_scale_factor(env);
+  doc_state->frame_scale = get_frame_scale_factor(env);
 
-	if (doc_state->frame_scale <= 0.0f)
-		doc_state->frame_scale = 1.0f;
+  if (doc_state->frame_scale <= 0.0f)
+    doc_state->frame_scale = 1.0f;
 
-	/*
-	 * Allocate DocPage array.
-	 *
-	 * doc_state->pagecount is temporarily used as the number of
-	 * successfully initialized DocPages so cleanup can destroy only valid
-	 * mutexes.
-	 */
-	int total_pages = doc_state->pagecount;
+  /*
+   * Allocate DocPage array.
+   *
+   * doc_state->pagecount is temporarily used as the number of
+   * successfully initialized DocPages so cleanup can destroy only valid
+   * mutexes.
+   */
+  int total_pages = doc_state->pagecount;
 
-	doc_state->pagecount = 0;
-	doc_state->doc_pages = calloc(total_pages, sizeof(DocPage));
+  doc_state->pagecount = 0;
+  doc_state->doc_pages = calloc(total_pages, sizeof(DocPage));
 
-	if (!doc_state->doc_pages)
-		{
-			emacs_message(env, "Failed to allocate DocPage array.");
-			goto cleanup;
-		}
+  if (!doc_state->doc_pages)
+    {
+      emacs_message(env, "Failed to allocate DocPage array.");
+      goto cleanup;
+    }
 
-	for (int i = 0; i < total_pages; ++i)
-		{
-			DocPage *dp = &doc_state->doc_pages[i];
+  for (int i = 0; i < total_pages; ++i)
+    {
+      DocPage *dp = &doc_state->doc_pages[i];
 
-			dp->page_num = i;
-			dp->display_list = NULL;
-			dp->ready = false;
-			atomic_init(&dp->refcount, 0);
+      dp->page_num = i;
+      dp->display_list = NULL;
+      dp->ready = false;
+      atomic_init(&dp->refcount, 0);
 
-			if (pthread_mutex_init(&dp->mutex, NULL) != 0)
-				{
-					emacs_message(env, "Failed to initialize DocPage mutex.");
-					goto cleanup;
-				}
+      if (pthread_mutex_init(&dp->mutex, NULL) != 0)
+	{
+	  emacs_message(env, "Failed to initialize DocPage mutex.");
+	  goto cleanup;
+	}
 
-			doc_state->pagecount = i + 1;
-		}
+      doc_state->pagecount = i + 1;
+    }
 
-	if (start_page >= doc_state->pagecount)
-		start_page = doc_state->pagecount - 1;
+  if (start_page >= doc_state->pagecount)
+    start_page = doc_state->pagecount - 1;
 
-	win_state->current_page_number = start_page;
+  win_state->current_page_number = start_page;
 
-	build_cache_window(doc_state, win_state, start_page);
+  build_cache_window(doc_state, win_state, start_page);
 
-	set_current_pagecount(env, doc_state);
-	set_current_page_number(env, win_state->current_page_number);
+  set_current_pagecount(env, doc_state);
+  set_current_page_number(env, win_state->current_page_number);
 
-	CachedPage *cp = win_state->current_cached_page;
+  CachedPage *cp = win_state->current_cached_page;
 
-	if (!wait_for_cached_page(cp))
-		{
-			emacs_message(env, "Failed to render the current page.");
-			goto cleanup;
-		}
+  if (!wait_for_cached_page(cp))
+    {
+      emacs_message(env, "Failed to render the current page.");
+      goto cleanup;
+    }
 
-	if (!display_cached_page(env, cp, current_doc_overlay))
-		{
-			emacs_message(env, "Failed to display the rendered page.");
-			goto cleanup;
-		}
+  if (!display_cached_page(env, cp, current_doc_overlay))
+    {
+      emacs_message(env, "Failed to display the rendered page.");
+      goto cleanup;
+    }
 
-	set_current_render_status(env);
+  set_current_render_status(env);
 
-	return EMACS_T;
+  return EMACS_T;
 
  cleanup:
-	if (!env->eq(env, current_doc_overlay, EMACS_NIL))
-		{
-			if (win_state)
-				{
-					clear_overlay_and_win_state(env, current_doc_overlay);
-				}
-			else
-				{
-					emacs_value clear_window_args[3] = {
-						curr_win,
-						env->intern(env, "overlay"),
-						EMACS_NIL
-					};
+  if (!env->eq(env, current_doc_overlay, EMACS_NIL))
+    {
+      if (win_state)
+	{
+	  clear_overlay_and_win_state(env, current_doc_overlay);
+	}
+      else
+	{
+	  emacs_value clear_window_args[3] = {
+	    curr_win,
+	    env->intern(env, "overlay"),
+	    EMACS_NIL
+	  };
 
-					env->funcall(env,
-						     env->intern(env, "set-window-parameter"),
-						     3,
-						     clear_window_args);
+	  env->funcall(env,
+		       env->intern(env, "set-window-parameter"),
+		       3,
+		       clear_window_args);
 
-					env->funcall(env,
-						     env->intern(env, "delete-overlay"),
-						     1,
-						     &current_doc_overlay);
-				}
-		}
-	else if (win_state)
-		{
-			win_state->closing = true;
-			wait_for_win_jobs(win_state);
-			free_cache_window(win_state);
-			free(win_state);
-		}
+	  env->funcall(env,
+		       env->intern(env, "delete-overlay"),
+		       1,
+		       &current_doc_overlay);
+	}
+    }
+  else if (win_state)
+    {
+      win_state->closing = true;
+      wait_for_win_jobs(win_state);
+      free_cache_window(win_state);
+      free(win_state);
+    }
 
-	if (doc_state)
-		{
-			wait_for_doc_jobs(doc_state);
-			free_doc_state(doc_state);
-		}
+  if (doc_state)
+    {
+      wait_for_doc_jobs(doc_state);
+      free_doc_state(doc_state);
+    }
 
-	clear_doc_state_ptr(env);
+  clear_doc_state_ptr(env);
 
-	return EMACS_NIL;
+  return EMACS_NIL;
 }
 
 /**
@@ -608,41 +608,41 @@ emacs_value
 emacs_redisplay_doc(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
                     void *data)
 {
-	(void)nargs;
-	(void)args;
-	(void)data;
+  (void)nargs;
+  (void)args;
+  (void)data;
 
-	DocState *doc_state = NULL;
-	EmacsWinState *win_state = NULL;
-	emacs_value overlay = EMACS_NIL;
+  DocState *doc_state = NULL;
+  EmacsWinState *win_state = NULL;
+  emacs_value overlay = EMACS_NIL;
 
-	if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
-		return EMACS_NIL;
+  if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
+    return EMACS_NIL;
 
-	if (doc_state->pagecount <= 0)
-		return EMACS_NIL;
+  if (doc_state->pagecount <= 0)
+    return EMACS_NIL;
 
-	wait_for_win_jobs(win_state);
-	nullify_window_cache(win_state);
-	build_cache_window(doc_state,
-			   win_state,
-			   win_state->current_page_number);
+  wait_for_win_jobs(win_state);
+  nullify_window_cache(win_state);
+  build_cache_window(doc_state,
+		     win_state,
+		     win_state->current_page_number);
 
-	CachedPage *cp = win_state->current_cached_page;
+  CachedPage *cp = win_state->current_cached_page;
 
-	if (!wait_for_cached_page(cp))
-		{
-			emacs_message(env, "Failed to render the page.");
-			return EMACS_NIL;
-		}
-	if (!display_cached_page(env, cp, overlay))
-		{
-			emacs_message(env, "Failed to display the rendered page.");
-			return EMACS_NIL;
-		}
+  if (!wait_for_cached_page(cp))
+    {
+      emacs_message(env, "Failed to render the page.");
+      return EMACS_NIL;
+    }
+  if (!display_cached_page(env, cp, overlay))
+    {
+      emacs_message(env, "Failed to display the rendered page.");
+      return EMACS_NIL;
+    }
 
-	set_current_render_status(env);
-	return EMACS_T;
+  set_current_render_status(env);
+  return EMACS_T;
 }
 
 /**
@@ -662,26 +662,26 @@ emacs_value
 emacs_close_doc(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
                 void *data)
 {
-	(void)nargs;
-	(void)args;
-	(void)data;
+  (void)nargs;
+  (void)args;
+  (void)data;
 
-	DocState *state = get_doc_state_ptr(env);
-	if (!state)
-		{
-			emacs_message(env, "No valid DocState user pointer found.");
-			return EMACS_NIL;
-		}
+  DocState *state = get_doc_state_ptr(env);
+  if (!state)
+    {
+      emacs_message(env, "No valid DocState user pointer found.");
+      return EMACS_NIL;
+    }
 
-	state->is_reloading = true;
+  state->is_reloading = true;
 
-	clear_all_overlays(env);
-	clear_doc_state_ptr(env);
+  clear_all_overlays(env);
+  clear_doc_state_ptr(env);
 
-	wait_for_doc_jobs(state);
-	free_doc_state(state);
+  wait_for_doc_jobs(state);
+  free_doc_state(state);
 
-	return EMACS_T;
+  return EMACS_T;
 }
 
 /**
@@ -698,24 +698,24 @@ emacs_value
 emacs_next_page(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
                 void *data)
 {
-	(void)nargs;
-	(void)args;
-	(void)data;
+  (void)nargs;
+  (void)args;
+  (void)data;
 
-	DocState *doc_state = NULL;
-	EmacsWinState *win_state = NULL;
-	emacs_value overlay = EMACS_NIL;
+  DocState *doc_state = NULL;
+  EmacsWinState *win_state = NULL;
+  emacs_value overlay = EMACS_NIL;
 
-	if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
-		return EMACS_NIL;
+  if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
+    return EMACS_NIL;
 
-	if (win_state->current_page_number >= doc_state->pagecount - 1)
-		{
-			emacs_message(env, "Already last page!");
-			return EMACS_NIL;
-		}
+  if (win_state->current_page_number >= doc_state->pagecount - 1)
+    {
+      emacs_message(env, "Already last page!");
+      return EMACS_NIL;
+    }
 
-	return render_and_display_page(env, doc_state, win_state, overlay, win_state->current_page_number + 1);
+  return render_and_display_page(env, doc_state, win_state, overlay, win_state->current_page_number + 1);
 }
 
 /**
@@ -732,28 +732,28 @@ emacs_value
 emacs_prev_page(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
                 void *data)
 {
-	(void)nargs;
-	(void)args;
-	(void)data;
+  (void)nargs;
+  (void)args;
+  (void)data;
 
-	DocState *doc_state = NULL;
-	EmacsWinState *win_state = NULL;
-	emacs_value overlay = EMACS_NIL;
+  DocState *doc_state = NULL;
+  EmacsWinState *win_state = NULL;
+  emacs_value overlay = EMACS_NIL;
 
-	if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
-		return EMACS_NIL;
+  if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
+    return EMACS_NIL;
 
-	if (win_state->current_page_number <= 0)
-		{
-			emacs_message(env, "Already first page!");
-			return EMACS_NIL;
-		}
+  if (win_state->current_page_number <= 0)
+    {
+      emacs_message(env, "Already first page!");
+      return EMACS_NIL;
+    }
 
-	return render_and_display_page(env,
-				       doc_state,
-				       win_state,
-				       overlay,
-				       win_state->current_page_number - 1);
+  return render_and_display_page(env,
+				 doc_state,
+				 win_state,
+				 overlay,
+				 win_state->current_page_number - 1);
 }
 
 /**
@@ -770,24 +770,24 @@ emacs_value
 emacs_first_page(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
                  void *data)
 {
-	(void)nargs;
-	(void)args;
-	(void)data;
+  (void)nargs;
+  (void)args;
+  (void)data;
 
-	DocState *doc_state = NULL;
-	EmacsWinState *win_state = NULL;
-	emacs_value overlay = EMACS_NIL;
+  DocState *doc_state = NULL;
+  EmacsWinState *win_state = NULL;
+  emacs_value overlay = EMACS_NIL;
 
-	if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
-		return EMACS_NIL;
+  if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
+    return EMACS_NIL;
 
-	if (win_state->current_page_number == 0)
-		{
-			emacs_message(env, "Already first page!");
-			return EMACS_NIL;
-		}
+  if (win_state->current_page_number == 0)
+    {
+      emacs_message(env, "Already first page!");
+      return EMACS_NIL;
+    }
 
-	return render_and_display_page(env, doc_state, win_state, overlay, 0);
+  return render_and_display_page(env, doc_state, win_state, overlay, 0);
 }
 
 /**
@@ -804,28 +804,28 @@ emacs_value
 emacs_last_page(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
                 void *data)
 {
-	(void)nargs;
-	(void)args;
-	(void)data;
+  (void)nargs;
+  (void)args;
+  (void)data;
 
-	DocState *doc_state = NULL;
-	EmacsWinState *win_state = NULL;
-	emacs_value overlay = EMACS_NIL;
+  DocState *doc_state = NULL;
+  EmacsWinState *win_state = NULL;
+  emacs_value overlay = EMACS_NIL;
 
-	if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
-		return EMACS_NIL;
+  if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
+    return EMACS_NIL;
 
-	if (win_state->current_page_number >= doc_state->pagecount - 1)
-		{
-			emacs_message(env, "Already the last page!");
-			return EMACS_NIL;
-		}
+  if (win_state->current_page_number >= doc_state->pagecount - 1)
+    {
+      emacs_message(env, "Already the last page!");
+      return EMACS_NIL;
+    }
 
-	return render_and_display_page(env,
-				       doc_state,
-				       win_state,
-				       overlay,
-				       doc_state->pagecount - 1);
+  return render_and_display_page(env,
+				 doc_state,
+				 win_state,
+				 overlay,
+				 doc_state->pagecount - 1);
 }
 
 /**
@@ -843,19 +843,19 @@ emacs_value
 emacs_goto_page(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
                 void *data)
 {
-	(void)nargs;
-	(void)data;
+  (void)nargs;
+  (void)data;
 
-	int page_number = env->extract_integer(env, args[0]);
+  int page_number = env->extract_integer(env, args[0]);
 
-	DocState *doc_state = NULL;
-	EmacsWinState *win_state = NULL;
-	emacs_value overlay = EMACS_NIL;
+  DocState *doc_state = NULL;
+  EmacsWinState *win_state = NULL;
+  emacs_value overlay = EMACS_NIL;
 
-	if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
-		return EMACS_NIL;
+  if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
+    return EMACS_NIL;
 
-	return render_and_display_page(env, doc_state, win_state, overlay, page_number);
+  return render_and_display_page(env, doc_state, win_state, overlay, page_number);
 }
 
 /**
@@ -872,44 +872,44 @@ emacs_value
 emacs_doc_scale_page(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 		     void *data)
 {
-	(void)nargs;
-	(void)data;
-	DocState *doc_state = NULL;
-	EmacsWinState *win_state = NULL;
-	emacs_value overlay = EMACS_NIL;
-	if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
-		return EMACS_NIL;
-	if (doc_state->pagecount <= 0)
-		return EMACS_NIL;
-	float scale_factor = env->extract_float(env, args[0]);
-	double new_res = fz_clamp(scale_factor * 72.0, MINRES, MAXRES);
+  (void)nargs;
+  (void)data;
+  DocState *doc_state = NULL;
+  EmacsWinState *win_state = NULL;
+  emacs_value overlay = EMACS_NIL;
+  if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
+    return EMACS_NIL;
+  if (doc_state->pagecount <= 0)
+    return EMACS_NIL;
+  float scale_factor = env->extract_float(env, args[0]);
+  double new_res = fz_clamp(scale_factor * 72.0, MINRES, MAXRES);
 
-	// Calculate the clamped scale factor to return to Elisp
-	double scale_clamped = new_res / 72.0;
+  // Calculate the clamped scale factor to return to Elisp
+  double scale_clamped = new_res / 72.0;
 
-	wait_for_win_jobs(win_state);
-	if (win_state->resolution != new_res)
-		{
-			win_state->resolution = new_res;
-			nullify_window_cache(win_state);
-		}
-	build_cache_window(doc_state,
-			   win_state,
-			   win_state->current_page_number);
-	CachedPage *cp = win_state->current_cached_page;
-	if (!wait_for_cached_page(cp))
-		{
-			emacs_message(env, "Failed to render the page.");
-			return EMACS_NIL;
-		}
-	if (!display_cached_page(env, cp, overlay))
-		{
-			emacs_message(env, "Failed to display the rendered page.");
-			return EMACS_NIL;
-		}
-	set_current_render_status(env);
+  wait_for_win_jobs(win_state);
+  if (win_state->resolution != new_res)
+    {
+      win_state->resolution = new_res;
+      nullify_window_cache(win_state);
+    }
+  build_cache_window(doc_state,
+		     win_state,
+		     win_state->current_page_number);
+  CachedPage *cp = win_state->current_cached_page;
+  if (!wait_for_cached_page(cp))
+    {
+      emacs_message(env, "Failed to render the page.");
+      return EMACS_NIL;
+    }
+  if (!display_cached_page(env, cp, overlay))
+    {
+      emacs_message(env, "Failed to display the rendered page.");
+      return EMACS_NIL;
+    }
+  set_current_render_status(env);
 
-	return env->make_float(env, scale_clamped);
+  return env->make_float(env, scale_clamped);
 }
 
 /**
@@ -926,238 +926,238 @@ emacs_value
 emacs_doc_rotate(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
 		 void *data)
 {
-	(void)nargs;
-	(void)data;
+  (void)nargs;
+  (void)data;
 
-	DocState *doc_state = NULL;
-	EmacsWinState *win_state = NULL;
-	emacs_value overlay = EMACS_NIL;
+  DocState *doc_state = NULL;
+  EmacsWinState *win_state = NULL;
+  emacs_value overlay = EMACS_NIL;
 
-	if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
-		return EMACS_NIL;
-	if (doc_state->pagecount <= 0)
-		return EMACS_NIL;
+  if (!get_emureader_current_state(env, &doc_state, &win_state, &overlay))
+    return EMACS_NIL;
+  if (doc_state->pagecount <= 0)
+    return EMACS_NIL;
 
-	int rotation_deg = env->extract_integer(env, args[0]);
-	wait_for_win_jobs(win_state);
+  int rotation_deg = env->extract_integer(env, args[0]);
+  wait_for_win_jobs(win_state);
 
-	int new_rotate = (win_state->rotate + rotation_deg) % 360;
-	if (new_rotate < 0)
-		new_rotate += 360;
+  int new_rotate = (win_state->rotate + rotation_deg) % 360;
+  if (new_rotate < 0)
+    new_rotate += 360;
 
-	if (win_state->rotate != new_rotate)
-		{
-			win_state->rotate = new_rotate;
-			nullify_window_cache(win_state);
-		}
+  if (win_state->rotate != new_rotate)
+    {
+      win_state->rotate = new_rotate;
+      nullify_window_cache(win_state);
+    }
 
-	build_cache_window(doc_state, win_state, win_state->current_page_number);
-	CachedPage *cp = win_state->current_cached_page;
+  build_cache_window(doc_state, win_state, win_state->current_page_number);
+  CachedPage *cp = win_state->current_cached_page;
 
-	if (!wait_for_cached_page(cp))
-		{
-			emacs_message(env, "Failed to render the page.");
-			return EMACS_NIL;
-		}
+  if (!wait_for_cached_page(cp))
+    {
+      emacs_message(env, "Failed to render the page.");
+      return EMACS_NIL;
+    }
 
-	if (!display_cached_page(env, cp, overlay))
-		{
-			emacs_message(env, "Failed to display the rendered page.");
-			return EMACS_NIL;
-		}
+  if (!display_cached_page(env, cp, overlay))
+    {
+      emacs_message(env, "Failed to display the rendered page.");
+      return EMACS_NIL;
+    }
 
-	set_current_render_status(env);
-	return EMACS_T;
+  set_current_render_status(env);
+  return EMACS_T;
 }
 
 emacs_value
 emacs_doc_window_create(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
                         void *data)
 {
-	(void)nargs;
-	(void)data;
+  (void)nargs;
+  (void)data;
 
-	emacs_value win = args[0];
-	DocState *doc_state = get_doc_state_ptr(env);
+  emacs_value win = args[0];
+  DocState *doc_state = get_doc_state_ptr(env);
 
-	if (!doc_state)
-		{
-			emacs_message(env, "No valid DocState user pointer found.");
-			return EMACS_NIL;
-		}
+  if (!doc_state)
+    {
+      emacs_message(env, "No valid DocState user pointer found.");
+      return EMACS_NIL;
+    }
 
-	emacs_value overlay = init_overlay(env, win);
-	if (env->eq(env, overlay, EMACS_NIL))
-		{
-			emacs_message(env, "Failed to create emureader overlay.");
-			return EMACS_NIL;
-		}
+  emacs_value overlay = init_overlay(env, win);
+  if (env->eq(env, overlay, EMACS_NIL))
+    {
+      emacs_message(env, "Failed to create emureader overlay.");
+      return EMACS_NIL;
+    }
 
-	EmacsWinState *win_state = init_win_state_ptr(env, doc_state, win);
-	if (!win_state)
-		{
-			emacs_message(env, "Window state couldn't be initialized.");
-			emacs_value clear_window_args[3] = {
-				win,
-				env->intern(env, "overlay"),
-				EMACS_NIL
-			};
-			env->funcall(env, env->intern(env, "set-window-parameter"), 3,
-				     clear_window_args);
+  EmacsWinState *win_state = init_win_state_ptr(env, doc_state, win);
+  if (!win_state)
+    {
+      emacs_message(env, "Window state couldn't be initialized.");
+      emacs_value clear_window_args[3] = {
+	win,
+	env->intern(env, "overlay"),
+	EMACS_NIL
+      };
+      env->funcall(env, env->intern(env, "set-window-parameter"), 3,
+		   clear_window_args);
 
-			env->funcall(env, env->intern(env, "delete-overlay"), 1,
-				     &overlay);
-			return EMACS_NIL;
-		}
+      env->funcall(env, env->intern(env, "delete-overlay"), 1,
+		   &overlay);
+      return EMACS_NIL;
+    }
 
-	return EMACS_T;
+  return EMACS_T;
 }
 
 emacs_value
 emacs_doc_window_close(emacs_env *env, ptrdiff_t nargs, emacs_value *args,
                        void *data)
 {
-	(void)nargs;
-	(void)data;
+  (void)nargs;
+  (void)data;
 
-	emacs_value overlay = args[0];
+  emacs_value overlay = args[0];
 
-	clear_overlay_and_win_state(env, overlay);
+  clear_overlay_and_win_state(env, overlay);
 
-	/* If `clear_overlay_and_win_state' did not delete the overlay because */
-	/* the win-state property was already missing, delete it here as a */
-	/* fallback. */
-	emacs_value overlayp =
-		env->funcall(env, env->intern(env, "overlayp"), 1, &overlay);
+  /* If `clear_overlay_and_win_state' did not delete the overlay because */
+  /* the win-state property was already missing, delete it here as a */
+  /* fallback. */
+  emacs_value overlayp =
+    env->funcall(env, env->intern(env, "overlayp"), 1, &overlay);
 
-	if (env->eq(env, overlayp, EMACS_T))
-		{
-			emacs_value window_sym = env->intern(env, "window");
-			emacs_value overlay_window_args[2] = {
-				overlay,
-				window_sym
-			};
-			emacs_value win =
-				env->funcall(env, env->intern(env, "overlay-get"), 2,
-					     overlay_window_args);
-			if (!env->eq(env, win, EMACS_NIL))
-				{
-					emacs_value window_overlay_args[2] = {
-						win,
-						env->intern(env, "overlay")
-					};
-					emacs_value window_overlay =
-						env->funcall(env, env->intern(env, "window-parameter"), 2,
-							     window_overlay_args);
+  if (env->eq(env, overlayp, EMACS_T))
+    {
+      emacs_value window_sym = env->intern(env, "window");
+      emacs_value overlay_window_args[2] = {
+	overlay,
+	window_sym
+      };
+      emacs_value win =
+	env->funcall(env, env->intern(env, "overlay-get"), 2,
+		     overlay_window_args);
+      if (!env->eq(env, win, EMACS_NIL))
+	{
+	  emacs_value window_overlay_args[2] = {
+	    win,
+	    env->intern(env, "overlay")
+	  };
+	  emacs_value window_overlay =
+	    env->funcall(env, env->intern(env, "window-parameter"), 2,
+			 window_overlay_args);
 
-					if (env->eq(env, window_overlay, overlay))
-						{
-							emacs_value set_args[3] = {
-								win,
-								env->intern(env, "overlay"),
-								EMACS_NIL
-							};
+	  if (env->eq(env, window_overlay, overlay))
+	    {
+	      emacs_value set_args[3] = {
+		win,
+		env->intern(env, "overlay"),
+		EMACS_NIL
+	      };
 
-							env->funcall(env, env->intern(env, "set-window-parameter"), 3,
-								     set_args);
-						}
-				}
+	      env->funcall(env, env->intern(env, "set-window-parameter"), 3,
+			   set_args);
+	    }
+	}
 
-			env->funcall(env, env->intern(env, "delete-overlay"), 1,
-				     &overlay);
-		}
+      env->funcall(env, env->intern(env, "delete-overlay"), 1,
+		   &overlay);
+    }
 
-	return EMACS_T;
+  return EMACS_T;
 }
 
 // Entrypoint for the dynamic module
 int
 emacs_module_init(struct emacs_runtime *runtime)
 {
-	emacs_env *env = runtime->get_environment(runtime);
+  emacs_env *env = runtime->get_environment(runtime);
 
-	if (!env)
-		{
-			fprintf(stderr, "Failed to get Emacs environment.\n");
-			return 1;
-		}
+  if (!env)
+    {
+      fprintf(stderr, "Failed to get Emacs environment.\n");
+      return 1;
+    }
 
-	// Initialize global MuPDF mutexes
-	for (int i = 0; i < FZ_LOCK_MAX; ++i)
-		{
-			pthread_mutex_init(&g_mupdf_mutex[i], NULL);
-		}
+  // Initialize global MuPDF mutexes
+  for (int i = 0; i < FZ_LOCK_MAX; ++i)
+    {
+      pthread_mutex_init(&g_mupdf_mutex[i], NULL);
+    }
 
-	// Module function registrations
-	register_module_func(env, emacs_load_doc,
-			     "emureader-dyn--load-doc", 3, 3,
-			     "Loads a DOC to be rendered in Emacs.");
+  // Module function registrations
+  register_module_func(env, emacs_load_doc,
+		       "emureader-dyn--load-doc", 3, 3,
+		       "Loads a DOC to be rendered in Emacs.");
 
-	register_module_func(env, emacs_redisplay_doc,
-			     "emureader-dyn--redisplay-doc", 0, 0,
-			     "Redisplays the document at the current page and scale.");
+  register_module_func(env, emacs_redisplay_doc,
+		       "emureader-dyn--redisplay-doc", 0, 0,
+		       "Redisplays the document at the current page and scale.");
 
-	register_module_func(env, emacs_close_doc,
-			     "emureader-dyn--close-doc", 0, 0,
-			     "Frees the DocState in memory and all other "
-			     "artifacts related to the current document.");
+  register_module_func(env, emacs_close_doc,
+		       "emureader-dyn--close-doc", 0, 0,
+		       "Frees the DocState in memory and all other "
+		       "artifacts related to the current document.");
 
-	register_module_func(env, emacs_next_page,
-			     "emureader-dyn--next-page", 0, 0,
-			     "Loads and renders the next page of the document.");
+  register_module_func(env, emacs_next_page,
+		       "emureader-dyn--next-page", 0, 0,
+		       "Loads and renders the next page of the document.");
 
-	register_module_func(env, emacs_prev_page,
-			     "emureader-dyn--prev-page", 0, 0,
-			     "Loads and renders the previous page of the document.");
+  register_module_func(env, emacs_prev_page,
+		       "emureader-dyn--prev-page", 0, 0,
+		       "Loads and renders the previous page of the document.");
 
-	register_module_func(env, emacs_first_page,
-			     "emureader-dyn--first-page", 0, 0,
-			     "Loads and renders the first page of the document.");
+  register_module_func(env, emacs_first_page,
+		       "emureader-dyn--first-page", 0, 0,
+		       "Loads and renders the first page of the document.");
 
-	register_module_func(env, emacs_last_page,
-			     "emureader-dyn--last-page", 0, 0,
-			     "Loads and renders the last page of the document.");
+  register_module_func(env, emacs_last_page,
+		       "emureader-dyn--last-page", 0, 0,
+		       "Loads and renders the last page of the document.");
 
-	register_module_func(env, emacs_goto_page,
-			     "emureader-dyn--goto-page", 1, 1,
-			     "Loads and renders the N page number.");
+  register_module_func(env, emacs_goto_page,
+		       "emureader-dyn--goto-page", 1, 1,
+		       "Loads and renders the N page number.");
 
-	register_module_func(env, emacs_doc_scale_page,
-			     "emureader-dyn--scale-page", 1, 1,
-			     "Scales the current page of the document by a given FACTOR.");
+  register_module_func(env, emacs_doc_scale_page,
+		       "emureader-dyn--scale-page", 1, 1,
+		       "Scales the current page of the document by a given FACTOR.");
 
-	register_module_func(env, emacs_doc_invert,
-			     "emureader-dyn--doc-invert", 1, 1,
-			     "Sets the document-local invert state for dark mode.");
+  register_module_func(env, emacs_doc_invert,
+		       "emureader-dyn--doc-invert", 1, 1,
+		       "Sets the document-local invert state for dark mode.");
 
-	register_module_func(env, emacs_doc_rotate,
-			     "emureader-dyn--rotate-page", 1, 1,
-			     "Rotates the page by the given DEGREE.");
+  register_module_func(env, emacs_doc_rotate,
+		       "emureader-dyn--rotate-page", 1, 1,
+		       "Rotates the page by the given DEGREE.");
 
-	register_module_func(env, emacs_doc_window_create,
-			     "emureader-dyn--window-create", 1, 1,
-			     "Initializes window parameters for EmacsWinState.");
+  register_module_func(env, emacs_doc_window_create,
+		       "emureader-dyn--window-create", 1, 1,
+		       "Initializes window parameters for EmacsWinState.");
 
-	register_module_func(env, emacs_doc_window_close,
-			     "emureader-dyn--window-close", 1, 1,
-			     "Frees EmacsWinState.");
+  register_module_func(env, emacs_doc_window_close,
+		       "emureader-dyn--window-close", 1, 1,
+		       "Frees EmacsWinState.");
 
-	// Register buffer-local variables.
-	permanent_buffer_local_var(env, "emureader-current-doc-pagecount");
-	permanent_buffer_local_var(env, "emureader-current-doc-render-status");
-	permanent_buffer_local_var(env, "emureader-current-doc-state-ptr");
-	permanent_buffer_local_var(env, "emureader-current-doc-outline");
-	permanent_buffer_local_var(env, "emureader--recent-pagenumber-fallback");
+  // Register buffer-local variables.
+  permanent_buffer_local_var(env, "emureader-current-doc-pagecount");
+  permanent_buffer_local_var(env, "emureader-current-doc-render-status");
+  permanent_buffer_local_var(env, "emureader-current-doc-state-ptr");
+  permanent_buffer_local_var(env, "emureader-current-doc-outline");
+  permanent_buffer_local_var(env, "emureader--recent-pagenumber-fallback");
 
-	// Provide the current dynamic module as a feature to Emacs
-	provide(env, "emureader-dyn");
+  // Provide the current dynamic module as a feature to Emacs
+  provide(env, "emureader-dyn");
 
-	// Initialize the global thread pool
-	threadpool_init(&g_thread_pool);
+  // Initialize the global thread pool
+  threadpool_init(&g_thread_pool);
 
-	fprintf(stderr, "emureader: %d threads have been initialized.\n",
-		MAX_POOL_SIZE);
-	fprintf(stderr,
-		"emureader: dynamic module has been loaded successfully.\n");
-	return 0;
+  fprintf(stderr, "emureader: %d threads have been initialized.\n",
+	  MAX_POOL_SIZE);
+  fprintf(stderr,
+	  "emureader: dynamic module has been loaded successfully.\n");
+  return 0;
 }

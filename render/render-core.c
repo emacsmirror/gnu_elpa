@@ -89,7 +89,7 @@ load_page_dl(DocState *state, DocPage *dp)
 }
 
 /**
- * Thread function to render a page and encode it as a PNM image.
+ * Thread function to render a page and store the pixmap in ARGB32.
  *
  * Uses the page's display list to generate a pixmap, optionally inverts
  * and gamma-corrects it, then  stores in `cp->pixels'. Finally signals that

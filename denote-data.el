@@ -5,7 +5,7 @@
 ;; Author: Protesilaos <info@protesilaos.com>
 ;; Maintainer: Protesilaos <info@protesilaos.com>
 ;; URL: https://github.com/protesilaos/denote-data
-;; Version: 0.1.1
+;; Version: 0.1.2
 ;; Package-Requires: ((emacs "28.1") (denote "4.3.0"))
 
 ;; This file is NOT part of GNU Emacs.
@@ -393,9 +393,9 @@ Include `denote-get-buffer-file-names'."
   (let* ((table (make-hash-table :test #'equal))
          (buffer-file-names (denote-get-buffer-file-names))
          (buffer-identifiers (mapcar #'denote-retrieve-filename-identifier buffer-file-names))
-         (cached-identifiers (hash-table-keys denote-data))
-         (all-identifiers nil))
-    (setq all-identifiers (seq-uniq (append buffer-identifiers cached-identifiers)))
+         (cached-identifiers (when-let* ((current-table (denote-data-get-current-table :build)))
+                               (hash-table-keys current-table)))
+         (all-identifiers (seq-uniq (append buffer-identifiers cached-identifiers))))
     (dolist (identifier all-identifiers)
       (puthash identifier t table))
     table))

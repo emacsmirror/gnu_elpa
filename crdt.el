@@ -2367,7 +2367,7 @@ Each element should be one of
                            :filter #'crdt--network-filter
                            :filter-multibyte nil
                            :sentinel #'crdt--server-process-sentinel
-                           :coding 'utf-8))
+                           :coding 'utf-8-unix))
          (new-session
           (crdt--make-session :local-id 0
                               :local-clock 0
@@ -2551,7 +2551,7 @@ Join with DISPLAY-NAME."
                                                :filter #'crdt--network-filter
                                                :filter-multibyte nil
                                                :sentinel #'crdt--client-process-sentinel
-                                               :coding 'utf-8
+                                               :coding 'utf-8-unix
                                                process-args)))
                   (setf (crdt--session-urlstr new-session) (url-recreate-url url)
                         (crdt--session-network-process new-session) network-process)

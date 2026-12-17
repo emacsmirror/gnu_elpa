@@ -5,7 +5,7 @@
 ;; Author: Protesilaos <info@protesilaos.com>
 ;; Maintainer: Protesilaos <info@protesilaos.com>
 ;; URL: https://github.com/protesilaos/denote-data
-;; Version: 0.1.2
+;; Version: 0.1.3
 ;; Package-Requires: ((emacs "28.1") (denote "4.3.0"))
 
 ;; This file is NOT part of GNU Emacs.
@@ -414,12 +414,13 @@ Include `denote-get-buffer-file-names'."
 (defun denote-data-get-keywords-all (&optional files-matching-regexp)
   "Return keywords found in files, optionally FILES-MATCHING-REGEXP.
 Respect `denote-keywords-to-not-infer-regexp' and do not remove any duplicates."
-  (let ((keywords nil))
+  (let ((keywords nil)
+        (directories (denote-directories)))
     (when-let* ((table (denote-data-get-current-table :build)))
       (maphash
        (lambda (_key value)
          (when-let* ((path (denote-data-entry-path value))
-                     (relative-path (denote--get-file-name-relative-to-directories path (denote-directories)))
+                     (relative-path (denote--get-file-name-relative-to-directories path directories))
                      (file-keywords (denote-data-entry-keywords value))
                      (file-keywords-list (split-string file-keywords "_" :omit-nulls))
                      (final-keywords (denote--infer-keywords-from-files-filter file-keywords-list)))

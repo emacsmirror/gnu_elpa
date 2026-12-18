@@ -96,7 +96,7 @@ This includes `crdt--with-recover' and `crdt--with-should-not-error'.")
 
 (defcustom crdt-use-stunnel nil
   "Start stunnel proxy for CRDT servers."
-  :type '(choice boolean (const confirm)))
+  :type 'boolean)
 
 (defcustom crdt-default-tls nil
   "Connecting with TLS (eins) protocol by default."
@@ -2548,34 +2548,19 @@ Join with DISPLAY-NAME."
   (interactive
    (crdt-read-settings
     "*CRDT Connect Settings*"
-    `(("URL: " "" ,(lambda (url)
-                     (let (parsed-url)
-                       (when (eq (length url) 0)
-                         (error "Please input a valid URL"))
-                       (setq parsed-url (url-generic-parse-url url))
-                       (when (or (not (url-type parsed-url))
-                                 (string-equal (url-type parsed-url) "localhost")) ; for ease of local debugging
-                         (let ((inferred-protocol
-                                (cond ((eq (url-portspec parsed-url) 6530) "ein")
-                                      ((eq (url-portspec parsed-url) 6540) "eins")
-                                      (crdt-default-tls "eins")
-                                      (t "ein"))))
-                           (setq parsed-url (url-generic-parse-url (concat inferred-protocol "://" url)))))
-                       (when (not (url-portspec parsed-url))
-                         (pcase (url-type parsed-url)
-                           ("eins" (setf (url-portspec parsed-url) 6540))
-                           ("ein" (setf (url-portspec parsed-url) 6530))
-                           ("tuntox" (setf (url-portspec parsed-url) 6530))))
-                       parsed-url)))
+    `(("URL: " "")
       ("\nDisplay Name: " ,crdt-default-name ,(crdt--settings-make-ensure-nonempty crdt-default-name)))))
   (unless (url-p url)
     (when (eq (length url) 0)
       (error "Please input a valid URL"))
-    (let ((parsed-url (url-generic-parse-url url)))
-      (when (or (not (url-type parsed-url))
-                (string-equal (url-type parsed-url) "localhost")) ; for ease of local debugging
-        (setq parsed-url (url-generic-parse-url (concat "eins://" url))))
-      (setq url parsed-url)))
+    (if (string-match-p "://" url)
+        (setq url (url-generic-parse-url url))
+      (setq url (url-generic-parse-url (concat "//" url)))
+      (setf (url-type url)
+            (pcase (url-portspec url)
+              (6530 "ein")
+              (6540 "eins")
+              (_ (if crdt-default-tls "eins" "ein"))))))
   (when (not (url-portspec url))
     (pcase (url-type url)
       ("eins" (setf (url-portspec url) 6540))

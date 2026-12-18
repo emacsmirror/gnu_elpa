@@ -1291,7 +1291,7 @@ Returns a list of (insert type) messages to be sent."
       (crdt--with-insertion-information (beg end)
         (unless (crdt--split-maybe)
 	  (when (and not-begin
-                     (eq (crdt--id-site starting-id) (crdt--session-local-id crdt--session))
+                     (eq (crdt--id-site starting-id) crdt--site-id)
                      (crdt--end-of-block-p left-pos))
             ;; merge crdt id block
             (let* ((max-offset crdt--max-value)

@@ -265,12 +265,6 @@ and HIGH-OFFSET.  (to save two copying from using CRDT--ID-REPLACE-OFFSET)"
   "Get the END-OF-BLOCK-P at POS in OBJ."
   (cdr (crdt--get-crdt-id-pair pos obj)))
 
-(defsubst crdt--get-starting-id-maybe (pos &optional obj limit)
-  "Get the CRDT-ID at POS in OBJ if POS is no smaller than LIMIT.
-Return NIL otherwise."
-  (unless (< pos (or limit (point-min)))
-    (car (get-text-property pos 'crdt-id obj))))
-
 (defsubst crdt--get-id-offset (starting-id pos &optional obj limit)
   "Get the real offset integer for a character at POS.
 Assume the stored literal ID is STARTING-ID."
@@ -596,22 +590,23 @@ If SESSION is nil, use current CRDT--SESSION."
 
 (defmacro crdt--with-recover (&rest body)
   "When any error in BODY occur, signal a CRDT-SYNC-ERROR instead.
-This will hopefully trigger error recovery mechanism when further unwinding the stack."
-  (declare (indent 1) (debug (sexp def-body)))
+This will hopefully trigger error recovery mechanism when further
+unwinding the stack."
+  (declare (indent 0) (debug (body)))
   `(if crdt--inhibit-recover
        (progn ,@body)
      (condition-case nil
-         (progn ,@ body)
+         (progn ,@body)
        (error (signal 'crdt-sync-error nil)))))
 
 (defmacro crdt--with-should-not-error (name &rest body)
   "When any error in BODY occur, print a report and stop CRDT in this buffer.
 NAME is included in the report."
-  (declare (indent 1) (debug (sexp def-body)))
+  (declare (indent 1) (debug (sexp body)))
   `(if crdt--inhibit-recover
        (progn ,@body)
      (condition-case err
-         (progn ,@ body)
+         (progn ,@body)
        (error
         (warn "CRDT mode exited in buffer %s because of error %s inside %s."
               (current-buffer) err ',name)
@@ -636,6 +631,45 @@ If we are the server, ERR is the error we shall report to client."
      (crdt--format-message `(get ,crdt--buffer-network-name)))))
 
 ;;; Shared buffer utils
+
+(defun crdt--call-without-pending-input (function)
+  "Call FUNCTION with any text without CRDT ID around point temporarily removed.
+Input methods are known to insert such text and would break the
+synchronization algorithm."
+  (let ((beg (if (or (bobp) (get-text-property (1- (point)) 'crdt-id))
+                 (point)
+               (previous-single-property-change (point) 'crdt-id nil (point-min))))
+        (end (if (or (eobp) (get-text-property (point) 'crdt-id))
+                 (point)
+               (next-single-property-change (point) 'crdt-id nil (point-max)))))
+    (if (= beg end)
+        (funcall function)
+      (let* ((text (buffer-substring beg end))
+             (point-offset (- (point) beg))
+             (marker (copy-marker beg))
+             (overlays
+              (cl-loop for ov in (overlays-in beg end)
+                       unless (or (overlay-get ov 'crdt-meta)
+                                  (memq (overlay-get ov 'category)
+                                        '(crdt-visualize-author crdt-pseudo-cursor))
+                                  (< (overlay-start ov) beg)
+                                  (> (overlay-end ov) end))
+                       collect (list ov (- (overlay-start ov) beg)
+                                     (- (overlay-end ov) beg)))))
+        (with-silent-modifications (delete-region beg end))
+        (unwind-protect (funcall function)
+          (with-silent-modifications
+            (goto-char marker)
+            (insert text)
+            (cl-loop for (ov start end) in overlays
+                     do (move-overlay ov (+ marker start) (+ marker end)))
+            (goto-char (+ marker point-offset)))
+          (set-marker marker nil))))))
+
+(defmacro crdt--without-pending-input (&rest body)
+  "Evaluate BODY with any text without CRDT ID around point temporarily removed."
+  (declare (indent 0) (debug (def-body)))
+  `(crdt--call-without-pending-input (lambda () ,@body)))
 
 (defun crdt--call-with-buffer-name (name function)
   "Find CRDT shared buffer associated with NAME and call FUNCTION in it.
@@ -1839,28 +1873,33 @@ CRDT--PROCESS should be bound to The network process for the client connection."
 (define-crdt-message-handler insert (buffer-name user-id crdt-id position-hint content)
   (crdt--with-buffer-name buffer-name
     (crdt--with-recover
-        (crdt--remote-insert crdt-id user-id position-hint content)))
+      (crdt--without-pending-input
+        (crdt--remote-insert crdt-id user-id position-hint content))))
   (crdt--broadcast-maybe crdt--message-string (crdt--client-id)))
 
 (define-crdt-message-handler delete (buffer-name _user-id position-hint . id-pairs)
   (mapc (lambda (p) (rplaca (cdr p) (cadr p))) id-pairs)
   (crdt--with-buffer-name buffer-name
     (crdt--with-recover
-        (crdt--remote-delete position-hint id-pairs)))
+      (crdt--without-pending-input
+        (crdt--remote-delete position-hint id-pairs))))
   (crdt--broadcast-maybe crdt--message-string (crdt--client-id)))
 
 (define-crdt-message-handler cursor
     (buffer-name user-id point-position-hint point-crdt-id mark-position-hint mark-crdt-id)
   (crdt--with-buffer-name buffer-name
     (crdt--with-recover
+      (crdt--without-pending-input
         (crdt--remote-cursor user-id point-position-hint point-crdt-id
-                             mark-position-hint mark-crdt-id)))
+                             mark-position-hint mark-crdt-id))))
   (crdt--broadcast-maybe crdt--message-string (crdt--client-id)))
 
 (define-crdt-message-handler get (buffer-name)
   (let ((buffer (gethash buffer-name (crdt--session-buffer-table crdt--session))))
     (if (and buffer (buffer-live-p buffer))
-        (crdt--sync-buffer-to-client buffer)
+        (with-current-buffer buffer
+          (crdt--without-pending-input
+            (crdt--sync-buffer-to-client buffer)))
       (process-send-string crdt--process (crdt--format-message `(remove ,buffer-name))))))
 
 (define-crdt-message-handler sync (buffer-name . ids)
@@ -2686,6 +2725,7 @@ Join with DISPLAY-NAME."
                  front-advance rear-advance start-hint start-id end-hint end-id)
   (crdt--with-buffer-name buffer-name
     (crdt--with-recover
+      (crdt--without-pending-input
         (let* ((crdt--track-overlay-species nil)
                (start (crdt--find-id start-id start-hint front-advance))
                (end (crdt--find-id end-id end-hint rear-advance))
@@ -2697,7 +2737,7 @@ Join with DISPLAY-NAME."
           (puthash key new-overlay crdt--overlay-table)
           (let ((crdt--inhibit-overlay-advices t)
                 (crdt--modifying-overlay-metadata t))
-            (overlay-put new-overlay 'crdt-meta meta)))))
+            (overlay-put new-overlay 'crdt-meta meta))))))
   (crdt--broadcast-maybe crdt--message-string (crdt--client-id)))
 
 (defun crdt--move-overlay-advice (orig-fun ov beg end &rest args)
@@ -2724,6 +2764,7 @@ Join with DISPLAY-NAME."
                  start-hint start-id end-hint end-id)
   (crdt--with-buffer-name buffer-name
     (crdt--with-recover
+      (crdt--without-pending-input
         (let* ((key (cons user-id logical-clock))
                (ov (gethash key crdt--overlay-table)))
           (when ov
@@ -2733,7 +2774,7 @@ Join with DISPLAY-NAME."
                    (start (crdt--find-id start-id start-hint front-advance))
                    (end (crdt--find-id end-id end-hint rear-advance)))
               (let ((crdt--inhibit-overlay-advices t))
-                (move-overlay ov start end)))))))
+                (move-overlay ov start end))))))))
   (crdt--broadcast-maybe crdt--message-string nil))
 
 (defun crdt--delete-overlay-advice (orig-fun ov)
@@ -2750,12 +2791,12 @@ Join with DISPLAY-NAME."
 (define-crdt-message-handler overlay-remove (buffer-name user-id logical-clock)
   (crdt--with-buffer-name buffer-name
     (crdt--with-recover
-        (let* ((key (cons user-id logical-clock))
-               (ov (gethash key crdt--overlay-table)))
-          (when ov
-            (remhash key crdt--overlay-table)
-            (let ((crdt--inhibit-overlay-advices t))
-              (delete-overlay ov))))))
+      (let* ((key (cons user-id logical-clock))
+             (ov (gethash key crdt--overlay-table)))
+        (when ov
+          (remhash key crdt--overlay-table)
+          (let ((crdt--inhibit-overlay-advices t))
+            (delete-overlay ov))))))
   (crdt--broadcast-maybe crdt--message-string (crdt--client-id)))
 
 (defun crdt--overlay-put-advice (orig-fun ov prop value)
@@ -2778,14 +2819,14 @@ Join with DISPLAY-NAME."
   (setq value (crdt--readable-decode value))
   (crdt--with-buffer-name buffer-name
     (crdt--with-recover
-        (let ((ov (gethash (cons user-id logical-clock) crdt--overlay-table)))
-          (when ov
-            (let ((meta (overlay-get ov 'crdt-meta)))
-              (setf (crdt--overlay-metadata-plist meta)
-                    (plist-put (crdt--overlay-metadata-plist meta) prop value))
-              (when (memq (crdt--overlay-metadata-species meta) crdt--enabled-overlay-species)
-                (let ((crdt--inhibit-overlay-advices t))
-                  (overlay-put ov prop value))))))))
+      (let ((ov (gethash (cons user-id logical-clock) crdt--overlay-table)))
+        (when ov
+          (let ((meta (overlay-get ov 'crdt-meta)))
+            (setf (crdt--overlay-metadata-plist meta)
+                  (plist-put (crdt--overlay-metadata-plist meta) prop value))
+            (when (memq (crdt--overlay-metadata-species meta) crdt--enabled-overlay-species)
+              (let ((crdt--inhibit-overlay-advices t))
+                (overlay-put ov prop value))))))))
   (crdt--broadcast-maybe crdt--message-string nil))
 
 (advice-add 'make-overlay :around #'crdt--make-overlay-advice)
@@ -3175,6 +3216,7 @@ The result DIFF can be used in (CRDT--NAPPLY-DIFF OLD DIFF) to reproduce NEW."
 (define-crdt-message-handler process-mark (buffer-name crdt-id position-hint)
   (crdt--with-buffer-name buffer-name
     (crdt--with-recover
+      (crdt--without-pending-input
         (save-excursion
           (goto-char (crdt--id-to-pos crdt-id position-hint))
           (let ((buffer-process (get-buffer-process (current-buffer))))
@@ -3185,7 +3227,7 @@ The result DIFF can be used in (CRDT--NAPPLY-DIFF OLD DIFF) to reproduce NEW."
               (unless (crdt--server-p)
                 (setq crdt--buffer-pseudo-process
                       (crdt--make-pseudo-process :buffer (current-buffer) :mark (point-marker)))
-                (setq crdt--last-process-mark-id crdt-id))))))))
+                (setq crdt--last-process-mark-id crdt-id)))))))))
 
 (cl-defun crdt--send-process-mark-maybe (&optional (lazy t))
   (let ((buffer-process (get-buffer-process (current-buffer))))

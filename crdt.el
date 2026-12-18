@@ -38,7 +38,7 @@
 (require 'nadvice)
 (require 'gnutls)
 
-(defconst crdt-version "0.3.5")
+(defconst crdt-version "0.3.6")
 (defconst crdt-protocol-version "0.3.0")
 
 (defun crdt-version (&optional message)

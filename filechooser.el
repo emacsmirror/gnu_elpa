@@ -490,20 +490,20 @@ without exiting file selection."
                (eq (1+ beg) end))
       (save-excursion
         (goto-char beg)
-        (cond
-         ((or (invisible-p (1- (pos-eol)))
-              (not (filechooser--filters-predicate
-                    (dired-get-filename 'no-dir t))))
-          (dired-unmark nil))
-         ((and (re-search-forward dired-re-mark end t)
-               (eq (preceding-char) dired-marker-char))
-          (puthash (dired-get-filename nil t) t selection))
-         ((and (re-search-forward dired-re-maybe-mark (1+ end) t))
-          (remhash (dired-get-filename nil t) selection)))
-        (unless timer
-          (setq timer (run-with-timer
-                       filechooser-dired-selection-debounce nil
-                       #'filechooser--adjust-selection-buffer)))))))
+        (when-let* ((filename (dired-get-filename 'no-dir t)))
+          (cond
+           ((or (invisible-p (1- (pos-eol)))
+                (not (filechooser--filters-predicate filename)))
+            (dired-unmark nil))
+           ((and (re-search-forward dired-re-mark end t)
+                 (eq (preceding-char) dired-marker-char))
+            (puthash (dired-get-filename nil t) t selection))
+           ((and (re-search-forward dired-re-maybe-mark (1+ end) t))
+            (remhash (dired-get-filename nil t) selection)))
+          (unless timer
+            (setq timer (run-with-timer
+                         filechooser-dired-selection-debounce nil
+                         #'filechooser--adjust-selection-buffer))))))))
 
 (defun filechooser-dired-deselect (arg &optional interactive)
   "Deselect the file at point in selection buffer.

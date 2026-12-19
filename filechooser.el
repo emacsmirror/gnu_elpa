@@ -5,7 +5,7 @@
 ;; Author: rahguzar <rahguzar@mailbox.org>
 ;; Maintainer: rahguzar <rahguzar@mailbox.org>
 ;; Created: May 20, 2023
-;; Version: 0.3.0
+;; Version: 0.4.0
 ;; Keywords: convenience files tools unix
 ;; Homepage: https://codeberg.org/rahguzar/filechooser
 ;; Package-Requires: ((emacs "28.1") (compat "29.1"))
@@ -616,15 +616,15 @@ editing session.  FILTERS are in the format of `filechooser-filters'."
   `(jit-lock-bounds ,beg . ,end))
 
 (defun filechooser--dired-jit-abbreviate (beg end)
-  "Ellipesize filenames from BEG to END."
+  "Ellipsize filenames from BEG to END."
   (setq end (progn (goto-char end) (pos-eol)))
   (setq beg (progn (goto-char beg) (goto-char (pos-eol))))
   (while (< (point) end)
-    (when-let* ((file (dired-get-filename nil t))
+    (when-let* ((file (dired-get-filename 'verbatim t))
                 (name (file-name-directory file))
                 (name-end (+ (dired-move-to-filename) (length name))))
       (put-text-property (point) name-end 'display ".../")
-      (put-text-property (point) name-end 'help-echo file))
+      (put-text-property (point) name-end 'help-echo (abbreviate-file-name file)))
     (forward-line))
   `(jit-lock-bounds ,beg . ,end))
 

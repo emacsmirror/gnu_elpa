@@ -1874,7 +1874,8 @@ CRDT--PROCESS should be bound to The network process for the client connection."
   (crdt--with-buffer-name buffer-name
     (crdt--with-recover
       (crdt--without-pending-input
-        (crdt--remote-insert crdt-id user-id position-hint content))))
+        (let ((inhibit-read-only t))
+          (crdt--remote-insert crdt-id user-id position-hint content)))))
   (crdt--broadcast-maybe crdt--message-string (crdt--client-id)))
 
 (define-crdt-message-handler delete (buffer-name _user-id position-hint . id-pairs)
@@ -1882,7 +1883,8 @@ CRDT--PROCESS should be bound to The network process for the client connection."
   (crdt--with-buffer-name buffer-name
     (crdt--with-recover
       (crdt--without-pending-input
-        (crdt--remote-delete position-hint id-pairs))))
+        (let ((inhibit-read-only t))
+          (crdt--remote-delete position-hint id-pairs)))))
   (crdt--broadcast-maybe crdt--message-string (crdt--client-id)))
 
 (define-crdt-message-handler cursor

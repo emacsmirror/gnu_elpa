@@ -117,6 +117,10 @@ UI of choice: usually RET."
   "Seconds to wait before updating selection buffer in `filechooser-with-dired'."
   :type 'float)
 
+(defcustom filechooser-dired-make-selection-buffer-hook nil
+  "Hook run after the Dired buffer showing selected candidates is created."
+  :type 'hook)
+
 ;;;; Others
 (defvar filechooser-current-operation nil
   "When filechooser is active, this variable is set to the command being used.")
@@ -522,42 +526,62 @@ See `dired-mark' for ARG and INTERACTIVE."
     (add-to-invisibility-spec 'filechooser-filter)
     (cl-pushnew (current-buffer) filechooser--dired-buffers)))
 
+;; Bug#82486
+(defun filechooser--work-around-empty-selection-bug (fun &rest args)
+  "Work around of a bug when `dired-directory' is a list with `cdr' nil.
+FUN is `revert-buffer' and ARGS are passed to it."
+  (if (and (consp dired-directory) (not (cdr dired-directory)))
+      (cl-letf (((symbol-function 'insert-directory) #'ignore))
+        (apply fun args))
+    (apply fun args)))
+
+(defun filechooser--make-selection-buffer ()
+  "Create the buffer showing selection."
+  (let ((dired-buffers nil))
+    ;; Bug#82486
+    (cl-letf (((symbol-function 'insert-directory) #'ignore))
+      (setcdr filechooser--dired-selection
+              (dired-noselect (list (car filechooser--dired-selection)))))
+    (with-current-buffer (cdr filechooser--dired-selection)
+      (rename-buffer "*filechooser-selection*" t)
+      (add-function :around (local 'revert-buffer-function)
+                    #'filechooser--work-around-empty-selection-bug)
+      (setq mode-line-format " Selected files")
+      (dired-hide-details-mode)
+      (add-hook 'jit-lock-functions #'filechooser--dired-jit-abbreviate 95 t)
+      (jit-lock-mode t)
+      (use-local-map
+       (define-keymap :parent (current-local-map)
+         "<remap> <dired-unmark>" #'filechooser-dired-deselect
+         "<remap> <dired-unmark-all-marks>" #'filechooser-dired-clear-selection))
+      (run-hooks 'filechooser-dired-make-selection-buffer-hook)
+      (current-buffer))))
+
 (defun filechooser-dired (&optional dir filters)
   "Select some files using Dired.
 Running this command pops a Dired for directory DIR, and enters a recursive
 editing session.  FILTERS are in the format of `filechooser-filters'."
-  (unless (and filechooser--dired-selection
-               (file-directory-p (car filechooser--dired-selection)))
-    (setq filechooser--dired-selection (list (make-temp-file "filechooser-selection-" t))))
   (let* ((overriding-map `((t . ,filechooser-dired-overriding-map)))
+         (dir (or dir default-directory))
          (filechooser--filters (filechooser--filters filters))
          (filechooser--active-filters (filechooser--active-filters))
          filechooser--dired-buffers)
+    (setq filechooser--dired-selection (list dir))
     (save-window-excursion
       (unwind-protect
           (progn
-            (pop-to-buffer
-             (setcdr filechooser--dired-selection
-                     (dired-noselect (list (car filechooser--dired-selection))))
-             '(display-buffer-in-side-window
-               (side . left) (window-width . 0.3)))
+            (display-buffer (filechooser--make-selection-buffer)
+                            '(display-buffer-in-side-window
+                              (side . left) (window-width . 0.3)
+                              (category . filechooser-selection)))
             (filechooser-dired-selection-mode)
             (filechooser-dired-clear-selection)
             (redisplay)
-            (with-current-buffer (cdr filechooser--dired-selection)
-              (setq mode-line-format " Selected files")
-              (dired-hide-details-mode)
-              (add-hook 'jit-lock-functions #'filechooser--dired-jit-abbreviate 95 t)
-              (jit-lock-mode t)
-              (use-local-map
-               (define-keymap :parent (current-local-map)
-                 "<remap> <dired-unmark>" #'filechooser-dired-deselect
-                 "<remap> <dired-unmark-all-marks>" #'filechooser-dired-clear-selection)))
             (push overriding-map emulation-mode-map-alists)
             (add-hook 'window-buffer-change-functions #'filechooser--dired-setup-buffer)
             (add-hook 'after-change-functions #'filechooser--process-changed-marks)
             (other-window 1)
-            (dired (or dir default-directory))
+            (dired dir)
             (filechooser--dired-setup-buffer nil)
             (unless (recursive-edit)
               (filechooser--adjust-selection-buffer)

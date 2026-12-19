@@ -2317,7 +2317,7 @@ Create a new one if such a CRDT session doesn't exist."
                     ,(when crdt-use-stunnel (crdt--settings-make-ensure-type 'numberp)))
                    ("\nPassword: " "")
                    ("\nDisplay Name: " ,crdt-default-name)
-                   ("\nCommand Functions: "
+                   ("\nPermissions: "
                     ,(prin1-to-string crdt-default-session-permissions)
                     ,(crdt--settings-make-ensure-type 'listp)))))))))
 

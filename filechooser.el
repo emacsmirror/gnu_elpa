@@ -571,9 +571,10 @@ editing session.  FILTERS are in the format of `filechooser-filters'."
         (kill-buffer (cdr filechooser--dired-selection))
         (setcdr filechooser--dired-selection nil)
         (dolist (buf filechooser--dired-buffers)
-          (with-current-buffer buf
-            (jit-lock-unregister #'filechooser--dired-jit-filter)
-            (remove-from-invisibility-spec 'filechooser-filter)))))))
+          (when (buffer-live-p buf)
+            (with-current-buffer buf
+              (jit-lock-unregister #'filechooser--dired-jit-filter)
+              (remove-from-invisibility-spec 'filechooser-filter))))))))
 
 (defun filechooser--dired-jit-filter (beg end)
   "Hide files that don't match current filters from BEG to END."

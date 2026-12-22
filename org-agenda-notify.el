@@ -5,7 +5,7 @@
 ;; Maintainer: Amy Pillow <amypillow@lavache.com>
 ;; Author: Amy Pillow <amypillow@lavaceh.com>
 ;;         Stanislav Ochotnický <sochotnicky@gmail.com>
-;; Version: 1.1.1
+;; Version: 1.1.2
 ;; File: org-agenda-notify.el
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: tools

@@ -635,6 +635,7 @@
   :news "etc/ORG-NEWS"
   :shell-command "make autoloads info; mv doc/org.info org.info; mv doc/orgguide.info orgguide.info"
   :doc ("org.info" "orgguide.info"))
+ (org-agenda-notify     :url "https://codeberg.org/strawburster/org-agenda-notify")
  (org-contacts		:url "https://repo.or.cz/org-contacts.git")
  (org-edna		:url "bzr::https://bzr.savannah.gnu.org/git/org-edna-el"
   ;; The Bzr<->Git bridge wasn't working well enough last time I tried.

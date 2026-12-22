@@ -1516,13 +1516,16 @@ update the CRDT-ID for any newly inserted text, and send message to other peers 
                   (crdt--crdt-id-assimilate (crdt--changed-string beg length) beg)
                 (widen)
                 (with-silent-modifications
-                  (unless (= length 0)
-                    (crdt--broadcast-maybe
-                     (crdt--format-message (crdt--local-delete beg end length))))
-                  (unless (= beg end)
-                    (dolist (message (crdt--local-insert beg end))
-                      (crdt--broadcast-maybe
-                       (crdt--format-message message))))))))
+                  ;; compute messages then send in one batch, otherwise we
+                  ;; have race condition if send blocks, and more remote edits
+                  ;; arrive, changing buffer content under our nose
+                  (dolist (message
+                           (append
+                            (unless (= length 0)
+                              (list (crdt--local-delete beg end length)))
+                            (unless (= beg end)
+                              (crdt--local-insert beg end))))
+                    (crdt--broadcast-maybe (crdt--format-message message)))))))
           ;; see if region stuff changed
           (let ((cursor-message (crdt--local-cursor)))
             (when cursor-message

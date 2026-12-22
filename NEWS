@@ -1,8 +1,11 @@
 # -*- mode: org -*-
 
+* 1.1.3
 
-*************** Renamed project from org-yaap to org-agenda-notify
-*************** END
+- Renamed project from org-yaap to org-agenda-notify
+- Changed one-line description:
+
+  Get desktop notifications for Org agenda events.
 
 * 1.1.1
 

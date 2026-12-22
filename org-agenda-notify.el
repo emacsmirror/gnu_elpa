@@ -1,11 +1,11 @@
-;;; org-agenda-notify.el --- Yet another alert package for org -*- lexical-binding: t -*-
+;;; org-agenda-notify.el --- Get desktop notifications for Org agenda events -*- lexical-binding: t -*-
 
 ;; Copyright (C) 2021-2026 Free Software Foundation, Inc.
 
 ;; Maintainer: Amy Pillow <amypillow@lavache.com>
 ;; Author: Amy Pillow <amypillow@lavaceh.com>
 ;;         Stanislav Ochotnický <sochotnicky@gmail.com>
-;; Version: 1.1.2
+;; Version: 1.1.3
 ;; File: org-agenda-notify.el
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: tools
@@ -27,8 +27,7 @@
 
 ;;; Commentary:
 
-;; Yet another alert package for org mode.  Synchronously checks all
-;; headings for alerts to send.
+;; Get desktop notifications for Org agenda events.
 ;;
 ;; This package also has the ability to show a persistent notification
 ;; for clocking in and out, send a notification for daily events

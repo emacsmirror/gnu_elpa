@@ -1,0 +1,42 @@
+#!/usr/bin/env -S emacs -Q --script
+;; org-agenda-notify-script --- Example script to run org-agenda-notify in the background. -*- mode: emacs-lisp; lexical-binding: t; -*-
+
+;; Keep emacs batch mode from exiting.
+(setq noninteractive nil)
+
+;; Treat all file local variables as safe
+(setq enable-local-variables :all)
+
+;; Always revert buffers if changes made on disk
+(global-auto-revert-mode)
+
+;; Require org-agenda-notify
+(require 'org-agenda-notify "~/.emacs.d/straight/build/org-agenda-notify/org-agenda-notify")
+
+;; Set agenda files
+(setq my/org-directory "~/org")
+(setq org-agenda-files (list (expand-file-name "projects.org" my/org-directory)
+                             (expand-file-name "IN.org" my/org-directory)))
+
+;; Customize org-agenda-notify
+(setq org-agenda-notify-daemon-idle-time nil
+      org-agenda-notify-include-scheduled t
+      org-agenda-notify-include-deadline t
+      org-agenda-notify-alert-title "Agenda"
+      org-agenda-notify-alert-severity nil
+      org-agenda-notify-alert-timeout -1
+      org-agenda-notify-alert-before 0
+      org-agenda-notify-daily-alert 9
+      org-agenda-notify-todo-only nil
+      org-agenda-notify-exclude-done t
+      org-agenda-notify-overdue-alerts 30
+      org-agenda-notify-include-tags nil
+      org-agenda-notify-exclude-tags nil
+      org-agenda-notify-only-tags nil
+      org-agenda-notify-max-actions 3
+      org-agenda-notify-save-buffer t)
+
+;; Start daemon
+(org-agenda-notify-mode 1)
+
+;;; org-agenda-notify-script ends here

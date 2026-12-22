@@ -1,4 +1,4 @@
-;;; org-yaap.el --- Yet another alert package for org -*- lexical-binding: t -*-
+;;; org-agenda-notify.el --- Yet another alert package for org -*- lexical-binding: t -*-
 
 ;; Copyright (C) 2021-2026 Free Software Foundation, Inc.
 
@@ -6,10 +6,10 @@
 ;; Author: Amy Pillow <amypillow@lavaceh.com>
 ;;         Stanislav Ochotnický <sochotnicky@gmail.com>
 ;; Version: 1.1.1
-;; File: org-yaap.el
+;; File: org-agenda-notify.el
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: tools
-;; URL: https://codeberg.org/strawburster/org-yaap
+;; URL: https://codeberg.org/strawburster/org-agenda-notify
 
 ;; This program is free software; you can redistribute it and/or
 ;; modify it under the terms of the GNU General Public License as
@@ -35,9 +35,9 @@
 ;; without a specified time, and repeat notifications for old events
 ;; which have not been completed yet.
 ;;
-;; Enable it with "M-x org-yaap-mode" or by adding
+;; Enable it with "M-x org-agenda-notify-mode" or by adding
 ;;
-;;     (org-yaap-mode)
+;;     (org-agenda-notify-mode)
 ;;
 ;; To your init file.
 ;;
@@ -55,14 +55,15 @@
 
 ;;;; SUMMARY
 
-;; Customize the "org-yaap" group in order to see all available
-;; options.  By default, you will be notified for all scheduled
-;; headings (`org-yaap-include-scheduled') and headings with a
-;; deadline (`org-yaap-include-deadline') within your agenda files.
-;; If a heading only includes the date, you will be notified at 09:00
-;; on that date (`org-yaap-daily-alert').  If you don't mark a heading
-;; as done, you will be repeatedly notified every 30 minutes after the
-;; heading was due (`org-yaap-overdue-alerts').
+;; Customize the "org-agenda-notify" group in order to see all
+;; available options.  By default, you will be notified for all
+;; scheduled headings (`org-agenda-notify-include-scheduled') and
+;; headings with a deadline (`org-agenda-notify-include-deadline')
+;; within your agenda files.  If a heading only includes the date, you
+;; will be notified at 09:00 on that date
+;; (`org-agenda-notify-daily-alert').  If you don't mark a heading as
+;; done, you will be repeatedly notified every 30 minutes after the
+;; heading was due (`org-agenda-notify-overdue-alerts').
 
 ;;;; DATE and TIME SPECIFICATION
 
@@ -75,8 +76,8 @@
 ;;       DEADLINE: <2022-09-08 Thu 08:30>
 ;;
 ;; If a date is given without a time, the alert will be sent according
-;; to `org-yaap-daily-alert' or the "ALERT_TIME" property of a
-;; heading, which is 09:00 by default.  For example:
+;; to `org-agenda-notify-daily-alert' or the "ALERT_TIME" property of
+;; a heading, which is 09:00 by default.  For example:
 ;;
 ;;     * TODO Something due on Wednesday
 ;;       DEADLINE: <2022-09-07 Wed>
@@ -123,21 +124,21 @@
 ;;       SCHEDULED: <%%(diary-cyclic 7 9 4 2022)>
 ;;
 ;; Every day you will be alerted at 7:30am (depending on
-;; `org-yaap-alert-before' or "ALERT_BEFORE") with the type of workout
-;; to do that day.
+;; `org-agenda-notify-alert-before' or "ALERT_BEFORE") with the type
+;; of workout to do that day.
 
 ;;;; * AS a BACKGROUND PROCESS *
 
-;; Look at the file `org-yaap-script' for a demonstration of how to
-;; run `org-yaap' in a separate Emacs instance.  For example, to run
-;; your script as a user systemd service, create a service file at
-;; `~/.config/systemd/user/org-yaap.service':
+;; Look at the file `org-agenda-notify-script' for a demonstration of
+;; how to run `org-agenda-notify' in a separate Emacs instance.  For
+;; example, to run your script as a user systemd service, create a
+;; service file at `~/.config/systemd/user/org-agenda-notify.service':
 ;;
 ;;     [Unit]
-;;     Description=Org Yaap
+;;     Description=Org Agenda Notify
 ;;
 ;;     [Service]
-;;     ExecStart=<abolute path to org-yaap script>
+;;     ExecStart=<abolute path to org-agenda-notify script>
 ;;     Restart=on-failure
 ;;
 ;;     [Install]
@@ -145,7 +146,7 @@
 ;;
 ;; Launch this service with the commands:
 ;;
-;;     systemctl --user enable --now org-yaap
+;;     systemctl --user enable --now org-agenda-notify
 ;;
 
 ;;; Code:
@@ -163,30 +164,31 @@
 
 ;;;; Options
 
-(defgroup org-yaap nil "Customization options for org-yaap."
+(defgroup org-agenda-notify nil
+  "Customization options for org-agenda-notify."
   :group 'applications)
 
-(defcustom org-yaap-daemon-idle-time 5
+(defcustom org-agenda-notify-daemon-idle-time 5
   "Seconds of idle time to wait for before checking for alerts.
 If nil, don't wait for idle time."
   :type '(choice (const :tag "Off" nil)
                  (integer :tag "Seconds")))
 
-(defcustom org-yaap-include-scheduled t
+(defcustom org-agenda-notify-include-scheduled t
   "Include SCHEDULED headings."
   :type 'boolean)
 
-(defcustom org-yaap-include-deadline t
+(defcustom org-agenda-notify-include-deadline t
   "Include headings with a DEADLINE."
   :type 'boolean)
 
-(defcustom org-yaap-alert-title "Agenda"
+(defcustom org-agenda-notify-alert-title "Agenda"
   "Title for each alert.
 Can also be set with the ALERT_TITLE property on a heading to
 override this value."
   :type 'string)
 
-(defcustom org-yaap-alert-severity nil
+(defcustom org-agenda-notify-alert-severity nil
   "Alert severity to use.
 This can also be set with the ALERT_SEVERITY property on a heading to
 override this value.  The defualt is `normal'.  The meaning of the value
@@ -199,7 +201,7 @@ sound while `normal' and `critical' will."
                  (const normal)
                  (const low)))
 
-(defcustom org-yaap-alert-timeout -1
+(defcustom org-agenda-notify-alert-timeout -1
   "Alert timeout to use.
 
 Default -1 lets the notification daemon decide how long to keep
@@ -214,12 +216,12 @@ to override this value."
                  (const :tag "no timeout" 0)
                  (integer :tag "milliseconds")))
 
-(defcustom org-yaap-alert-before 0
+(defcustom org-agenda-notify-alert-before 0
   "Alert headings this many minutes before due time.
 
-If it is a number, alert this many minutes before (or after for
-negative values) either the SCHEDULED or DEADLINE time.  This
-does not affect `org-yaap-daily-alert' or ALERT_TIME property.
+If it is a number, alert this many minutes before (or after for negative
+values) either the SCHEDULED or DEADLINE time.  This does not affect
+`org-agenda-notify-daily-alert' or ALERT_TIME property.
 
 If it is a list, send an alert for each element that many minutes
 before the SCHEDULED or DEADLINE time.
@@ -232,7 +234,7 @@ override this value."
                  (integer :tag "Once" 0)
                  (repeat :tag "Multiple" (integer :tag "minutes"))))
 
-(defcustom org-yaap-daily-alert 9
+(defcustom org-agenda-notify-daily-alert 9
   "If non-nil, alert headings without time at this time.
 If nil, exclude headings without the time specified.
 
@@ -252,23 +254,23 @@ heading to override this value like
                  (integer :tag "Hour")
                  (list (integer :tag "Hour" 9) (integer :tag "Minute" 0))))
 
-(defcustom org-yaap-todo-only nil
+(defcustom org-agenda-notify-todo-only nil
   "Only alert headings in a `todo' state."
   :type 'boolean)
 
-(defcustom org-yaap-todo-keywords-only nil
+(defcustom org-agenda-notify-todo-keywords-only nil
   "Only alert headings with the following `todo' keywords."
   :type '(repeat string)
-  :group 'org-yaap)
+  :group 'org-agenda-notify)
 
-(defcustom org-yaap-exclude-done t
+(defcustom org-agenda-notify-exclude-done t
   "Exclude headings in a `done' state."
   :type 'boolean)
 
-(defcustom org-yaap-overdue-alerts 30
+(defcustom org-agenda-notify-overdue-alerts 30
   "If non-nil, alert overdue as specified here.
 
-Requires `org-yaap-exclude-done' to be non-nil.
+Requires `org-agenda-notify-exclude-done' to be non-nil.
 
 If this is a number, it is the interval at which to resend an
 alert after the heading is due but not in a `done' state.
@@ -282,32 +284,33 @@ to override this value."
                  (natnum :tag "Interval")
                  (repeat :tag "List" (natnum :tag "Minutes"))))
 
-(defcustom org-yaap-include-tags nil
+(defcustom org-agenda-notify-include-tags nil
   "Include headings with these tags.
 
-Requires `org-yaap-todo-only' to be non-nil.
+Requires `org-agenda-notify-todo-only' to be non-nil.
 
 List of tags to include on top of any headings in a `todo' state."
   :type '(choice (const :tag "Off" nil)
                  (repeat :tag "Tags" (string :tag "tag"))))
 
-(defcustom org-yaap-exclude-tags nil
+(defcustom org-agenda-notify-exclude-tags nil
   "List of tags to exclude."
   :type '(choice (const :tag "Off" nil)
                  (repeat :tag "Tags" (string :tag "tag"))))
 
-(defcustom org-yaap-only-tags nil
+(defcustom org-agenda-notify-only-tags nil
   "If non-nil, only include headings with a tag in this list."
   :type '(choice (const :tag "Off" nil)
                  (repeat :tag "Tags" (string :tag "tag"))))
 
-(defcustom org-yaap-persistent-clock nil
+(defcustom org-agenda-notify-persistent-clock nil
   "If non-nil, show a persistent notification while clocked in.
-Respects `org-yaap-todo-only', `org-yaap-exclude-done',
-`org-yaap-exclude-tags' and `org-yaap-only-tags'."
+Respects `org-agenda-notify-todo-only',
+`org-agenda-notify-exclude-done', `org-agenda-notify-exclude-tags' and
+`org-agenda-notify-only-tags'."
   :type 'boolean)
 
-(defcustom org-yaap-max-actions 3
+(defcustom org-agenda-notify-max-actions 3
   "Maximum number of additional actions to display below a notification.
 
 Each action will be mapped to a Org todo keyword that a headline can be
@@ -317,73 +320,73 @@ The `org-done-keywords' actions are displayed first, followed by any
 other todo keywords as space allows."
   :type 'natnum)
 
-(defcustom org-yaap-save-buffer t
+(defcustom org-agenda-notify-save-buffer t
   "If non-nil, save any buffers changed by a notification action."
   :type 'boolean)
 
 ;;;; Variables
 
-(defvar org-yaap-daemon-timer nil "Current timer for org-yaap.")
+(defvar org-agenda-notify-daemon-timer nil "Current timer for org-agenda-notify.")
 
-(defconst org-yaap-persistent-alert-id 599095367
+(defconst org-agenda-notify-persistent-alert-id 599095367
   "The notification id for a persistent alert.
 
 This value should stay constant and is used to control persistent
 notifications.  Changing it will have no effect unless the id conflicts
 with another notification.")
 
-;;;; org-yaap mode
+;;;; org-agenda-notify mode
 
 ;;;###autoload
-(define-minor-mode org-yaap-mode
+(define-minor-mode org-agenda-notify-mode
   "Toggles sending alert notifications for org mode events."
   :global t
-  :lighter " yaap"
-  (if org-yaap-mode
+  :lighter " agenda-notify"
+  (if org-agenda-notify-mode
       (progn
-        (org-yaap-daemon-start)
-        (when org-yaap-persistent-clock
-          (add-hook 'org-clock-in-hook #'org-yaap--clock-in)
-          (add-hook 'org-clock-out-hook #'org-yaap--clock-out)
-          (if org-clock-current-task (org-yaap--clock-in))))
-    (org-yaap-daemon-cancel)
-    (remove-hook 'org-clock-in-hook #'org-yaap--clock-in)
-    (remove-hook 'org-clock-out-hook #'org-yaap--clock-out)))
+        (org-agenda-notify-daemon-start)
+        (when org-agenda-notify-persistent-clock
+          (add-hook 'org-clock-in-hook #'org-agenda-notify--clock-in)
+          (add-hook 'org-clock-out-hook #'org-agenda-notify--clock-out)
+          (if org-clock-current-task (org-agenda-notify--clock-in))))
+    (org-agenda-notify-daemon-cancel)
+    (remove-hook 'org-clock-in-hook #'org-agenda-notify--clock-in)
+    (remove-hook 'org-clock-out-hook #'org-agenda-notify--clock-out)))
 
 ;;;; Commands
 
-(defun org-yaap-daemon-start (&optional timestamp)
+(defun org-agenda-notify-daemon-start (&optional timestamp)
   "Check all headings for alerts and set timer.
 
-If TIMESTAMP is nil, will use the current time.  Will send all
-alerts now and call this function again at the start of the next
-minute.  If `org-yaap-daemon-idle-time' is non-nil, wait until
-idle for `org-yaap-daemon-idle-time' seconds before checking."
+If TIMESTAMP is nil, will use the current time.  Will send all alerts
+now and call this function again at the start of the next minute.  If
+`org-agenda-notify-daemon-idle-time' is non-nil, wait until idle for
+`org-agenda-notify-daemon-idle-time' seconds before checking."
   (interactive)
-  (org-yaap-check timestamp)
-  (if org-yaap-daemon-timer (cancel-timer org-yaap-daemon-timer))
-  (setq org-yaap-daemon-timer
+  (org-agenda-notify-check timestamp)
+  (if org-agenda-notify-daemon-timer (cancel-timer org-agenda-notify-daemon-timer))
+  (setq org-agenda-notify-daemon-timer
         (run-with-timer
          (- 60 (string-to-number (format-time-string "%S")))
          nil
          (lambda ()
-           (if org-yaap-daemon-idle-time
-               (setq org-yaap-daemon-timer
-                     (run-with-idle-timer org-yaap-daemon-idle-time
+           (if org-agenda-notify-daemon-idle-time
+               (setq org-agenda-notify-daemon-timer
+                     (run-with-idle-timer org-agenda-notify-daemon-idle-time
                                           nil
-                                          #'org-yaap-daemon-start
+                                          #'org-agenda-notify-daemon-start
                                           (org-timestamp-from-time nil t)))
-             (setq org-yaap-daemon-timer nil)
-             (org-yaap-daemon-start))))))
+             (setq org-agenda-notify-daemon-timer nil)
+             (org-agenda-notify-daemon-start))))))
 
-(defun org-yaap-daemon-cancel ()
-  "Cancel the org-yaap daemon if it is running."
+(defun org-agenda-notify-daemon-cancel ()
+  "Cancel the org-agenda-notify daemon if it is running."
   (interactive)
-  (if org-yaap-daemon-timer
-      (setq org-yaap-daemon-timer
-            (cancel-timer org-yaap-daemon-timer))))
+  (if org-agenda-notify-daemon-timer
+      (setq org-agenda-notify-daemon-timer
+            (cancel-timer org-agenda-notify-daemon-timer))))
 
-(defun org-yaap-check (&optional timestamp)
+(defun org-agenda-notify-check (&optional timestamp)
   "Send any alerts that should be sent for current minute.
 Uses minute from TIMESTAMP if non-nil."
   (interactive)
@@ -392,52 +395,52 @@ Uses minute from TIMESTAMP if non-nil."
   (org-map-entries
    (lambda ()
      (let ((heading (org-element-at-point)))
-       (when (org-yaap--should-alert heading timestamp)
-         (org-yaap--alert heading :marker (point-marker)))))
+       (when (org-agenda-notify--should-alert heading timestamp)
+         (org-agenda-notify--alert heading :marker (point-marker)))))
    nil 'agenda))
 
 ;;;; Utility expressions
 
-(defun org-yaap--check-heading (heading)
+(defun org-agenda-notify--check-heading (heading)
   "Determine if any alerts should be sent for HEADING."
   (let ((todo-type (org-element-property :todo-type heading))
         (tags (org-element-property :tags heading)))
     (not (or (and (stringp (org-element-property :title heading))
                   (string-empty-p (org-element-property :title heading)))
-             (and org-yaap-todo-only (and (not (eq 'todo todo-type))
-                                          (not (seq-intersection org-yaap-include-tags tags))))
-             (and org-yaap-todo-keywords-only
+             (and org-agenda-notify-todo-only (and (not (eq 'todo todo-type))
+                                          (not (seq-intersection org-agenda-notify-include-tags tags))))
+             (and org-agenda-notify-todo-keywords-only
                   (not (seq-contains-p
-                        org-yaap-todo-keywords-only
+                        org-agenda-notify-todo-keywords-only
                         (substring-no-properties (org-element-property :todo-keyword heading)))))
-             (and org-yaap-exclude-done (eq 'done todo-type))
-             (seq-intersection org-yaap-exclude-tags tags)
-             (and org-yaap-only-tags (not (seq-intersection org-yaap-only-tags tags)))))))
+             (and org-agenda-notify-exclude-done (eq 'done todo-type))
+             (seq-intersection org-agenda-notify-exclude-tags tags)
+             (and org-agenda-notify-only-tags (not (seq-intersection org-agenda-notify-only-tags tags)))))))
 
-(defun org-yaap--should-alert (heading timestamp)
+(defun org-agenda-notify--should-alert (heading timestamp)
   "Check if HEADING should be alerted at the minute from TIMESTAMP."
   (let ((scheduled (org-element-property :scheduled heading))
         (deadline (org-element-property :deadline heading))
         due-dates)
-    (when (org-yaap--check-heading heading)
-      (when (and org-yaap-include-scheduled scheduled) (push scheduled due-dates))
-      (when (and org-yaap-include-deadline deadline) (push deadline due-dates))
+    (when (org-agenda-notify--check-heading heading)
+      (when (and org-agenda-notify-include-scheduled scheduled) (push scheduled due-dates))
+      (when (and org-agenda-notify-include-deadline deadline) (push deadline due-dates))
       (catch 'should-alert
         (dolist (due due-dates)
-          (org-yaap--normalize-due heading due timestamp)
+          (org-agenda-notify--normalize-due heading due timestamp)
           (if (org-element-property :hour-start due)
               (let ((minutes-after (floor (float-time
                                            (time-subtract (org-timestamp-to-time timestamp)
                                                           (org-timestamp-to-time due)))
                                           60)))
-                (if (or (member minutes-after (org-yaap--get-alerts heading))
+                (if (or (member minutes-after (org-agenda-notify--get-alerts heading))
                         (and (> minutes-after 0)
-                             org-yaap-exclude-done
+                             org-agenda-notify-exclude-done
                              (not (eq 'diary (org-element-property :type due)))
-                             (if-let* ((overdue-interval (org-yaap--overdue-interval heading)))
+                             (if-let* ((overdue-interval (org-agenda-notify--overdue-interval heading)))
                                  (= 0 (% minutes-after overdue-interval)))))
                     (throw 'should-alert t)))
-            (if-let* ((daily-alert (org-yaap--daily-alert heading)))
+            (if-let* ((daily-alert (org-agenda-notify--daily-alert heading)))
                 (and (= (car daily-alert) (org-element-property :hour-start timestamp))
                      (= (cadr daily-alert) (org-element-property :minute-start timestamp))
                      (>= (org-element-property :year-start timestamp) (org-element-property :year-start due))
@@ -445,7 +448,7 @@ Uses minute from TIMESTAMP if non-nil."
                      (>= (org-element-property :day-start timestamp) (org-element-property :day-start due))
                      (throw 'should-alert t)))))))))
 
-(defun org-yaap--alert (heading &rest params)
+(defun org-agenda-notify--alert (heading &rest params)
   "Send alert for HEADING.
 Various PARAMS can be set:
 
@@ -454,17 +457,17 @@ Various PARAMS can be set:
  :replace    Replace the persistent notification if it exists.
  :title      Set the title explicitly."
   (if (string-suffix-p "Android" (string-trim (shell-command-to-string "uname -a")))
-      (apply #'org-yaap--alert-termux heading params)
-    (apply #'org-yaap--alert-dbus heading params)))
+      (apply #'org-agenda-notify--alert-termux heading params)
+    (apply #'org-agenda-notify--alert-dbus heading params)))
 
-(defun org-yaap--alert-dbus (heading &rest params)
+(defun org-agenda-notify--alert-dbus (heading &rest params)
   "Use the built in `notifications' package to send an alert for HEADING.
-PARAMS are described in `org-yaap--alert'."
+PARAMS are described in `org-agenda-notify--alert'."
   (let ((persistent (plist-get params :persistent)))
     (notifications-notify
-     :title (or (plist-get params :title) (org-yaap--alert-title heading))
-     :body (org-yaap--heading-title heading)
-     :urgency (org-yaap--severity heading)
+     :title (or (plist-get params :title) (org-agenda-notify--alert-title heading))
+     :body (org-agenda-notify--heading-title heading)
+     :urgency (org-agenda-notify--severity heading)
      :actions `("default" "Open"
                 ,@(when-let* ((state (org-get-todo-state))
                               ((member state org-not-done-keywords)))
@@ -474,7 +477,7 @@ PARAMS are described in `org-yaap--alert'."
                      (seq-take
                       (append org-done-keywords
                               (remove state org-not-done-keywords))
-                      org-yaap-max-actions))))
+                      org-agenda-notify-max-actions))))
      :on-action (lambda (id key)
                   (notifications-close-notification id)
                   (if-let*
@@ -489,43 +492,43 @@ PARAMS are described in `org-yaap--alert'."
                      (org-reveal)
                      (when (member key org-todo-keywords-1)
                        (org-todo key)
-                       (when org-yaap-save-buffer
+                       (when org-agenda-notify-save-buffer
                          (save-buffer)))
                      (when (or (and
                                 (member key org-not-done-keywords)
-                                (or (null org-yaap-todo-keywords-only)
-                                    (member key org-yaap-todo-keywords-only)))
+                                (or (null org-agenda-notify-todo-keywords-only)
+                                    (member key org-agenda-notify-todo-keywords-only)))
                                persistent)
                        (run-with-timer
                         0 nil
-                        (lambda () (apply #'org-yaap--alert-dbus heading params)))))
+                        (lambda () (apply #'org-agenda-notify--alert-dbus heading params)))))
                    (notifications-notify
-                    :title "Org yaap - Error!"
+                    :title "Org agenda-notify - Error!"
                     :body (concat "Could not open the heading: "
-                                  (org-yaap--heading-title heading))
+                                  (org-agenda-notify--heading-title heading))
                     :urgency 'critical)))
-     :timeout (if persistent 0 (org-yaap--timeout heading))
+     :timeout (if persistent 0 (org-agenda-notify--timeout heading))
      :replaces-id (if (or persistent (plist-get params :replace))
-                      org-yaap-persistent-alert-id))))
+                      org-agenda-notify-persistent-alert-id))))
 
-(defun org-yaap--alert-termux (heading &rest params)
+(defun org-agenda-notify--alert-termux (heading &rest params)
   "Use the `termux-notification' command to send an alert for HEADING.
-PARAMS are described in `org-yaap--alert'."
+PARAMS are described in `org-agenda-notify--alert'."
   (let* ((persistent (plist-get params :persistent))
          (id (number-to-string
               (if (or persistent (plist-get params :replace))
-                  org-yaap-persistent-alert-id
+                  org-agenda-notify-persistent-alert-id
                 (random (ash 1 31))))))
     (apply #'start-process "termux-notification" nil
            "termux-notification"
-           "--group" "org-yaap"
+           "--group" "org-agenda-notify"
            "--title" (or (plist-get params :title)
-                         (org-yaap--alert-title heading))
-           "--content" (org-yaap--heading-title heading)
+                         (org-agenda-notify--alert-title heading))
+           "--content" (org-agenda-notify--heading-title heading)
            (append
             (and persistent '("--ongoing"))
             (list "--id" id)
-            (when-let* ((priority (org-yaap--severity heading)))
+            (when-let* ((priority (org-agenda-notify--severity heading)))
               (cond
                ((string= priority "critical") '("--priority" "max"))
                ((string= priority "normal") '("--priority" "default"))
@@ -551,7 +554,7 @@ PARAMS are described in `org-yaap--alert'."
                                       "--no-wait,"
                                     "--tty,")
                                   "--socket-name," (expand-file-name "server" server-socket-dir) ","))
-                        "--eval,'(org-yaap--termux-notification-click "
+                        "--eval,'(org-agenda-notify--termux-notification-click "
                         id
                         " \"" file "\" "
                         (number-to-string pos))
@@ -574,9 +577,9 @@ PARAMS are described in `org-yaap--alert'."
                         (append
                          org-done-keywords
                          (remove state org-not-done-keywords))
-                        (max 3 org-yaap-max-actions)))))))))))
+                        (max 3 org-agenda-notify-max-actions)))))))))))
 
-(defun org-yaap--termux-notification-click (id file pos keyword renotify)
+(defun org-agenda-notify--termux-notification-click (id file pos keyword renotify)
   "Respond to notification ID click.
 
 Open FILE at POS.  If KEYWORD is an org todo keyword, mark the heading
@@ -587,19 +590,19 @@ notification."
   (if (not (member keyword org-todo-keywords-1))
       (org-reveal)
     (org-todo keyword)
-    (when org-yaap-save-buffer
+    (when org-agenda-notify-save-buffer
       (save-buffer))
     (when (> (length (frame-list)) 1)
       (delete-frame)))
   (when (and (not renotify)
              (or (member keyword org-done-keywords)
-                 (and org-yaap-todo-keywords-only
-                      (not (member keyword org-yaap-todo-keywords-only)))))
+                 (and org-agenda-notify-todo-keywords-only
+                      (not (member keyword org-agenda-notify-todo-keywords-only)))))
     (call-process "termux-notification-remove"
                   nil nil nil
                   (number-to-string id))))
 
-(defun org-yaap--get-alerts (heading)
+(defun org-agenda-notify--get-alerts (heading)
   "Get all alerts relative to the due time for HEADING."
   (append
    (if-let* ((alert-before (org-element-property :ALERT_BEFORE heading)))
@@ -607,18 +610,18 @@ notification."
            (mapcar
             (lambda (a) (- (string-to-number a)))
             (split-string alert-before)))
-     (if org-yaap-alert-before
-         (if (listp org-yaap-alert-before)
-             (mapcar #'- org-yaap-alert-before)
-           (list (- org-yaap-alert-before)))))
+     (if org-agenda-notify-alert-before
+         (if (listp org-agenda-notify-alert-before)
+             (mapcar #'- org-agenda-notify-alert-before)
+           (list (- org-agenda-notify-alert-before)))))
    (if-let* ((overdue-alerts (org-element-property :ALERT_OVERDUE heading)))
        (if (and (not (string= "nil" overdue-alerts))
                 (> (length (split-string overdue-alerts)) 1))
            (mapcar #'string-to-number (split-string overdue-alerts)))
-     (if (and org-yaap-overdue-alerts (listp org-yaap-overdue-alerts))
-         org-yaap-overdue-alerts))))
+     (if (and org-agenda-notify-overdue-alerts (listp org-agenda-notify-overdue-alerts))
+         org-agenda-notify-overdue-alerts))))
 
-(defun org-yaap--normalize-due (heading due ts)
+(defun org-agenda-notify--normalize-due (heading due ts)
   "Normalize timestamp DUE according to HEADING and current time TS.
 
 If DUE is a diary sexp, and DUE occurs on the day of TS, set the
@@ -650,7 +653,7 @@ minute-start properties of DUE accordingly."
       (org-element-put-property due :minute-start (% time 100))
       (org-element-put-property due :hour-start (/ time 100)))))
 
-(defun org-yaap--clock-in ()
+(defun org-agenda-notify--clock-in ()
   "Send persistent notification for clocking in."
   (let ((marker (car org-clock-history)))
     (save-window-excursion
@@ -658,13 +661,13 @@ minute-start properties of DUE accordingly."
         (save-excursion
           (goto-char (marker-position marker))
           (let ((heading (org-element-at-point)))
-            (if (org-yaap--check-heading heading)
-                (org-yaap--alert heading
+            (if (org-agenda-notify--check-heading heading)
+                (org-agenda-notify--alert heading
                                  :title "Clocked in"
                                  :marker marker
                                  :persistent t))))))))
 
-(defun org-yaap--clock-out ()
+(defun org-agenda-notify--clock-out ()
   "Send notification for clocking out."
   (let ((marker (car org-clock-history)))
     (save-window-excursion
@@ -672,29 +675,29 @@ minute-start properties of DUE accordingly."
         (save-excursion
           (goto-char (marker-position marker))
           (let ((heading (org-element-at-point)))
-            (if (org-yaap--check-heading heading)
-                (org-yaap--alert heading
+            (if (org-agenda-notify--check-heading heading)
+                (org-agenda-notify--alert heading
                                  :title "Clocked out"
                                  :marker marker
                                  :replace t))))))))
 
-(defun org-yaap--severity (heading)
+(defun org-agenda-notify--severity (heading)
   "Get the severity of alerts for HEADING."
   (if-let* ((prop (org-element-property :ALERT_SEVERITY heading)))
       (intern prop)
-    org-yaap-alert-severity))
+    org-agenda-notify-alert-severity))
 
-(defun org-yaap--timeout (heading)
+(defun org-agenda-notify--timeout (heading)
   "Get the timeout of alerts for HEADING."
   (if-let* ((prop (org-element-property :ALERT_TIMEOUT heading)))
       (string-to-number prop)
-    org-yaap-alert-timeout))
+    org-agenda-notify-alert-timeout))
 
-(defun org-yaap--alert-title (heading)
+(defun org-agenda-notify--alert-title (heading)
   "Get the alert title for HEADING."
-  (or (org-element-property :ALERT_TITLE heading) org-yaap-alert-title))
+  (or (org-element-property :ALERT_TITLE heading) org-agenda-notify-alert-title))
 
-(defun org-yaap--heading-title (heading)
+(defun org-agenda-notify--heading-title (heading)
   "Strip links from the title of HEADING."
   (with-temp-buffer
     (let ((title (org-element-property :title heading)))
@@ -709,26 +712,26 @@ minute-start properties of DUE accordingly."
         (replace-match desc)))
     (buffer-string)))
 
-(defun org-yaap--overdue-interval (heading)
+(defun org-agenda-notify--overdue-interval (heading)
   "Get the overdue alert interval for HEADING, if enabled."
   (if-let* ((prop (org-element-property :ALERT_OVERDUE heading)))
       (when (and (not (string= "nil" prop))
 		             (= 1 (length (split-string prop))))
         (string-to-number prop))
-    (when (numberp org-yaap-overdue-alerts)
-      org-yaap-overdue-alerts)))
+    (when (numberp org-agenda-notify-overdue-alerts)
+      org-agenda-notify-overdue-alerts)))
 
-(defun org-yaap--daily-alert (heading)
+(defun org-agenda-notify--daily-alert (heading)
   "Get the daily alert time for HEADING, if enabled."
   (if-let* ((prop (org-element-property :ALERT_TIME heading)))
       (unless (string= "nil" prop)
         (if (= 1 (length (split-string prop)))
             (list (string-to-number prop) 0)
           (mapcar #'string-to-number (split-string prop))))
-    (if (numberp org-yaap-daily-alert)
-        (list org-yaap-daily-alert 0)
-      org-yaap-daily-alert)))
+    (if (numberp org-agenda-notify-daily-alert)
+        (list org-agenda-notify-daily-alert 0)
+      org-agenda-notify-daily-alert)))
 
-(provide 'org-yaap)
+(provide 'org-agenda-notify)
 
-;;; org-yaap.el ends here
+;;; org-agenda-notify.el ends here

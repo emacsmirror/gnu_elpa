@@ -1,5 +1,9 @@
 # -*- mode: org -*-
 
+
+*************** Renamed project from org-yaap to org-agenda-notify
+*************** END
+
 * 1.1.1
 
 - Add better documentation for urgency keyword

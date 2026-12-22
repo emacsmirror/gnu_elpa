@@ -1,6 +1,6 @@
 demo
 tests
 .gitignore
-.gitlab-ci.yml
+.forgejo
 Eldev
 README.org

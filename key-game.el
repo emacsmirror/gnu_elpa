@@ -5,7 +5,7 @@
 ;; Maintainer: Amy Pillow <amypillow@lavache.com>
 ;; Author: Amy Pillow <amypillow@lavache.com>
 ;;         Stefan Monnier <monnier@iro.umontreal.ca>
-;; Version: 1.2.0
+;; Version: 1.2.1
 ;; Package-Requires: ((emacs "25.1") (compat "29"))
 ;; File: key-game.el
 ;; Keywords: games

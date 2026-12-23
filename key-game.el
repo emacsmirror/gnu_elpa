@@ -178,35 +178,34 @@ BOUND is the limit of the search for keywords."
 
 (defun key-game-header--stats ()
   "Statistics about the current level."
-  (when key-game-mode
-    (with-slots (suspended level frame frame-cleared attempts)
-        (key-game-state)
-      (unless (or suspended (key-game-frame-no-stats frame))
-        (if (and (car attempts) (equal (car attempts)
-                                       (car key-game-header--cache)))
-            (cdr key-game-header--cache) ;; cache hit!
-          (setq key-game-header--cache
-                (cons (cons (caar attempts) (cdar attempts)) ;; copy list
-                      (concat
-                       (mapconcat
-                        (lambda (attempts) (if (> attempts 1) "x" "."))
-                        (reverse (mapcar
-                                  #'cdr
-                                  (if (eq frame (key-game-level-outro level))
-                                      attempts
-                                    (cdr attempts)))))
-                       (let ((latest (cdar attempts)))
-                         (cond
-                          ((memq frame (list (key-game-level-intro level)
-                                             (key-game-level-outro level)))
-                           "")
-                          ((eq latest 0) "o")
-                          ((and (eq latest 1) frame-cleared "."))
-                          (t "x")))
-                       (make-string (- (length (key-game-level-frames level))
-                                       (length attempts))
-                                    ?-))))
-          (cdr key-game-header--cache))))))
+  (with-slots (suspended level frame frame-cleared attempts)
+      (key-game-state)
+    (unless (or suspended (key-game-frame-no-stats frame))
+      (if (and (car attempts) (equal (car attempts)
+                                     (car key-game-header--cache)))
+          (cdr key-game-header--cache) ;; cache hit!
+        (setq key-game-header--cache
+              (cons (cons (caar attempts) (cdar attempts)) ;; copy list
+                    (concat
+                     (mapconcat
+                      (lambda (attempts) (if (> attempts 1) "x" "."))
+                      (reverse (mapcar
+                                #'cdr
+                                (if (eq frame (key-game-level-outro level))
+                                    attempts
+                                  (cdr attempts)))))
+                     (let ((latest (cdar attempts)))
+                       (cond
+                        ((memq frame (list (key-game-level-intro level)
+                                           (key-game-level-outro level)))
+                         "")
+                        ((eq latest 0) "o")
+                        ((and (eq latest 1) frame-cleared "."))
+                        (t "x")))
+                     (make-string (- (length (key-game-level-frames level))
+                                     (length attempts))
+                                  ?-))))
+        (cdr key-game-header--cache)))))
 
 (defun key-game-header--center ()
   "Centered text for the key game header."
@@ -409,28 +408,27 @@ Evaluating a `key-game' form will clear all levels from the game."
         (make-level (intern (format "%s-level" name))))
     (when prefix
       (setf (key-game-prefix game) prefix))
-    `(prog1
-         (defun ,name (&optional level)
-           ,doc-string
-           (interactive
-            (when current-prefix-arg
-              (list
-               (if (numberp current-prefix-arg)
-                   (key-game--get-level current-prefix-arg ,name)
-                 (key-game--choose-level ,name)))))
-           (switch-to-buffer
-            (get-buffer-create ,(format "*%s*" title)))
-           (setq-local key-game ',name)
-           (if level
-               (key-game-start-level level)
-             (key-game-menu)))
-       :autoload-end
+    `(progn
        (defconst ,name ,game
          ,(concat "Definition of " title "."))
        (defconst ,state ,(make-key-game-state)
          ,(concat "The current state of " title "."))
+       (defun ,name (&optional level)
+         ,doc-string
+         (interactive
+          (when current-prefix-arg
+            (list
+             (if (numberp current-prefix-arg)
+                 (key-game--get-level current-prefix-arg ,name)
+               (key-game--choose-level ,name)))))
+         (switch-to-buffer
+          (get-buffer-create ,(format "*%s*" title)))
+         (setq-local key-game ',name)
+         (if level
+             (key-game-start-level level)
+           (key-game-menu)))
+       :autoload-end
        (function-put ',make-level 'key-game t) ; Used for `font-lock-mode'
-
        (cl-defmacro ,make-level (name doc-string &rest frames
                                       &key next random
                                       (mode ',mode)
@@ -442,28 +440,30 @@ Evaluating a `key-game' form will clear all levels from the game."
                                       &allow-other-keys)
          ,(key-game--level-macro-docs name)
          (declare (indent 1) (doc-string 2) (autoload-macro expand))
+         (ignore next)
          (let* ((level-sym (intern (format "%s-%s" ',name name)))
                 (level (make-key-game-level
                         :description doc-string
                         :random random)))
            (apply #'key-game--level-add-frames level
                   :mode mode
+                  :read-only read-only
                   :setup setup
                   :max-attempts max-attempts
                   :success-message success-message
                   :failure-message failure-message
                   frames)
-           `(prog1 (defun ,level-sym ()
-                     ,doc-string
-                     (interactive)
-                     (,',name ,level-sym))
-              :autoload-end
-              (setq ,level-sym ,level)
+           `(progn
+              (defconst ,level-sym ,level)
               (with-slots (levels) ,',name
                 (if (memq ,level-sym levels)
                     (setcar (memq ,level-sym levels)
                             ,level)
-                  (push ,level levels)))))))))
+                  (push ,level levels)))
+              (defun ,level-sym ()
+                     ,doc-string
+                     (interactive)
+                     (,',name ,level-sym))))))))
 
 ;;;; Utility expressions:
 
@@ -505,7 +505,10 @@ after it is completed.
 Each `frame' specified will be displayed in the order they are defined
 unless RANDOM is non-nil.
 
-  (frame &rest init &key sequence command keys condition no-stats hints mode read-only success-message failure-message max-attempts &allow-other-keys)
+  (frame &rest init
+    &key sequence command keys condition no-stats hints
+         mode read-only success-message failure-message max-attempts
+    &allow-other-keys)
 
     Register a challenge frame for the current level.  Completed frames
     will contribute to a level's overall score.
@@ -519,7 +522,9 @@ unless RANDOM is non-nil.
     list are all valid commands or keys for the player to enter.  For
     example:
 
-      :sequence (\"a\" \"b\" \"c\" next-line (or backward-word backward-sexp))
+      :sequence (\"a\" \"b\" \"c\"
+                 next-line
+                 (or backward-word backward-sexp))
 
     Means the user should type \"abc\", navigate to the next line, and
     then either move backward a single word or backward a single
@@ -619,13 +624,13 @@ unless RANDOM is non-nil.
        frames)
       (unless (key-game-level-outro level)
         (setf (key-game-level-outro level)
-              (frame* '( :mode fundamental-mode
-                         :read-only t
-                         (with-slots (description frames)
-                             (key-game-state-level (key-game-state))
-                           (insert "\n\nCongratulations!\n\nYou've completed "
-                                   description)
-                           (goto-char (point-min))))))))))
+              (frame* :mode 'fundamental-mode
+                      :read-only t
+                      '(with-slots (description frames)
+                           (key-game-state-level (key-game-state))
+                         (insert "\n\nCongratulations!\n\nYou've completed "
+                                 description)
+                         (goto-char (point-min)))))))))
 
 (defun key-game--post-command-function ()
   "React to the current win state of the current frame."

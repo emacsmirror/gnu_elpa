@@ -66,7 +66,8 @@
 
 (defvar crdt--inhibit-recover nil
   "Debug switch to disable error recovery mechanism.
-This includes `crdt--with-recover' and `crdt--with-should-not-error'.")
+This includes `crdt--with-recover', `crdt--with-should-not-error',
+and major mode change in `ready' message handler.")
 
 (defcustom crdt-tuntox-executable "tuntox"
   "Path to the tuntox binary."
@@ -1727,7 +1728,8 @@ process, send MESSAGE-STRING to server when WITHOUT is non-nil."
         (when (and (eq (process-status client) 'open)
                    (not (eq (process-get client 'client-id) without)))
           (crdt--log-send-network-traffic message-string)
-          (process-send-string client message-string)
+          (condition-case err (process-send-string client message-string)
+            (error (message "Failed to send to %s: %s" client (error-message-string err))))
           ;; (run-at-time 1 nil #'process-send-string client message-string)
           ;; ^ quick dirty way to simulate network latency, for debugging
           ))
@@ -1767,7 +1769,7 @@ when we need to broadcast it.")
           (apply handler (cdr message))
         (message "Unrecognized message %S from %s:%s."
                  message (process-contact crdt--process :host) (process-contact crdt--process :service))
-        (signal 'crdt-unrecognized-message nil)))))
+        (signal 'crdt-unrecognized-message message)))))
 
 (defsubst crdt-process-message-1 (message)
   (crdt-process-message message (crdt--format-message message)))
@@ -1936,13 +1938,17 @@ CRDT--PROCESS should be bound to The network process for the client connection."
     (unless (fboundp mode)
       (when (get mode 'crdt-autoload)
         (require (get mode 'crdt-autoload) nil t)))
-    (if (fboundp mode)
-        (unless (eq major-mode mode)
-          (if (not (string-match-p "-mode$" (symbol-name mode))) ; An ad-hoc security check...
-              (warn "Remote session uses mode %s, but I refuse to turn it on because it doesn't look like a mode." mode)
-            (funcall mode)
-            (crdt-mode)))
-      (warn "Remote session uses mode %s, but not available locally." mode))
+    (cond ((eq major-mode mode) nil)
+          ((not (string-match-p "-mode$" (symbol-name mode))) ; An ad-hoc security check...
+           (warn "Remote session uses mode %s, but I refuse to turn it on because it doesn't look like a mode." mode))
+          ((fboundp mode)
+           (if crdt--inhibit-recover
+               (funcall mode)
+             (condition-case c (funcall mode)
+               ((error quit)
+                (warn "Remote session uses mode %s but it fails to turn on: %s" mode c)))))
+          (t (warn "Remote session uses mode %s, but not available locally." mode)))
+    (unless crdt-mode (crdt-mode))
     (unless (crdt--server-p)
       (when (gethash 'crdt-get-write-access (crdt--session-remote-fcap-table crdt--session))
         (read-only-mode -1))
@@ -2014,13 +2020,15 @@ CRDT--PROCESS should be bound to The network process for the client connection."
 (define-crdt-message-handler challenge (hash)
   (unless (crdt--server-p)             ; server shouldn't receive this
     (message nil)
-    (let ((password (read-passwd
-                     (format "Password for %s:%s: "
-                             (process-contact (crdt--session-network-process crdt--session) :host)
-                             (process-contact (crdt--session-network-process crdt--session) :service)))))
-      (crdt--broadcast-maybe (crdt--format-message
-                              `(hello ,crdt-protocol-version
-                                      ,(gnutls-hash-mac 'SHA1 password hash)))))))
+    (condition-case nil
+        (let ((password (read-passwd
+                         (format "Password for %s:%s: "
+                                 (process-contact (crdt--session-network-process crdt--session) :host)
+                                 (process-contact (crdt--session-network-process crdt--session) :service)))))
+          (crdt--broadcast-maybe (crdt--format-message
+                                  `(hello ,crdt-protocol-version
+                                          ,(gnutls-hash-mac 'SHA1 password hash)))))
+      (quit (crdt-disconnect)))))
 
 (define-crdt-message-handler contact (user-id slot value)
   (when (and (crdt--server-p) (not (= user-id (crdt--client-id))))
@@ -2068,15 +2076,15 @@ Handle received STRING from PROCESS."
       (insert string)
       (set-marker (process-mark process) (point))
       (goto-char (point-min))
-      (let (message string start (crdt--process process))
-        (while (setq start (point)
-                     message (ignore-errors (read (current-buffer))))
-          (when crdt--log-network-traffic
-            (print message))
-          (setq string (buffer-substring-no-properties start (point)))
-          (delete-region (point-min) (point))
-          (goto-char (point-min))
-          (condition-case err
+      (condition-case err
+          (while (buffer-live-p (process-buffer process))
+            (let ((crdt--process process)
+                  (message (read (current-buffer)))
+                  (string (buffer-substring-no-properties (point-min) (point))))
+              (when crdt--log-network-traffic
+                (print message))
+              (delete-region (point-min) (point))
+              (goto-char (point-min))
               (if (or (not (crdt--server-p)) (process-get process 'authenticated))
                   (let ((crdt--inhibit-update t))
                     (crdt-process-message message string))
@@ -2095,13 +2103,16 @@ Handle received STRING from PROCESS."
                   (let ((challenge (crdt--generate-challenge)))
                     (process-put process 'challenge
                                  (gnutls-hash-mac 'SHA1 (substring (process-get process 'password)) challenge))
-                    (process-send-string process (crdt--format-message `(challenge ,challenge))))))
-            ((crdt-unrecognized-message invalid-read-syntax)
-             (warn "%s error when processing message %s from %s:%s, disconnecting." err message
-                      (process-contact process :host) (process-contact process :service))
-             (if (crdt--server-p)
-                 (delete-process process)
-               (crdt--stop-session crdt--session)))))))))
+                    (process-send-string process (crdt--format-message `(challenge ,challenge))))))))
+        (end-of-file nil)
+        ((crdt-unrecognized-message invalid-read-syntax)
+         ;; ignore `invalid-read-syntax' caused by valid but incomplete message
+         (unless (and (eq (car err) 'invalid-read-syntax) (eobp))
+           (warn "Error when processing message from %s:%s, disconnecting: %s"
+                 (process-contact process :host) (process-contact process :service) err)
+           (if (crdt--server-p)
+               (delete-process process)
+             (crdt--stop-session crdt--session))))))))
 
 (defun crdt--server-process-sentinel (client _message)
   (let ((crdt--session (process-get client 'crdt-session)))
@@ -2937,7 +2948,8 @@ Join with DISPLAY-NAME."
                                   (setq state-list (crdt--assemble-state-list (crdt-local-fcap-out-states fcap) saved-session)))))))
                       (list nil 'crdt-invalid-fcap fcap-symbol))
                   (list nil 'crdt-invalid-fcap fcap-symbol)))
-            (error (list nil (car err) (crdt--readable-encode (cdr err))))))
+            ((error quit)
+             (list nil (car err) (crdt--readable-encode (cdr err))))))
          (msg (crdt--format-message
                `(return ,user-id ,logical-clock
                         ,state-list ,@(crdt--readable-encode return-message)))))

@@ -1,4 +1,4 @@
-#+TITLE: Org Agenda-Notify
+#+TITLE: Org Agenda Notify
 
 Get desktop notifications for Org agenda events.
 

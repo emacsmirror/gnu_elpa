@@ -9,14 +9,8 @@ not been completed yet.
 
 * Installation
 
-First, [[https://codeberg.org/strawburster/org-agenda-notify/releases/latest][download the latest release]] (=org-agenda-notify-x.y.z.el=)
-
-Then, =M-x package-install-file RET org-agenda-notify-x.y.z.el RET=
-
-Or add [[https://packages.amypillow.net/][my package archive]] and install with =package-install RET
-org-agenda-notify=.
-
-Enable it with =M-x org-agenda-notify-mode= or by adding
+Install with =package-install RET org-agenda-notify= and enable it
+with =M-x org-agenda-notify-mode= or by adding
 
 #+begin_src lisp
   (org-agenda-notify-mode)

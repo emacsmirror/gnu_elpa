@@ -2860,7 +2860,7 @@ Join with DISPLAY-NAME."
                     ((mark) (process 'buffer)
                      (collect entry (list (crdt--get-id (mark)) (mark))))
                     ((mark-active transient-mark-mode last-command-event)
-                     (collect entry (list (crdt--readable-encode (symbol-value entry))) result)))))
+                     (collect entry (list (crdt--readable-encode (symbol-value entry))))))))
       (mapc #'process states))
     (nreverse result)))
 

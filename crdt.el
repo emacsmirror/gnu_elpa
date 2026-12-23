@@ -3031,8 +3031,8 @@ command is available and CRDT-OVERRIDE-COMMAND is non-nil."
 
 (define-crdt-message-handler var (buffer-name variable-symbol . args)
   (crdt--with-buffer-name buffer-name
-    (funcall (cdr (get variable-symbol 'crdt-variable-scheme))
-             variable-symbol args)))
+    (let ((scheme (get variable-symbol 'crdt-variable-scheme)))
+      (when scheme (funcall (cdr scheme) variable-symbol args)))))
 
 ;; Tree diff
 ;; We use it to provide an incremental variable sender/receiver for general Lisp data structure.

@@ -513,12 +513,13 @@ Also set CRDT--PSEUDO-CURSOR-TABLE to NIL."
           (setq crdt--pseudo-cursor-table (make-hash-table)))
         (unless crdt--overlay-table
           (setq crdt--overlay-table (make-hash-table :test 'equal)))
-        (setq crdt--site-id-list (list 0 crdt--max-value))
+        (unless crdt--site-id-list ; keep it when major mode changes
+          (setq crdt--site-id-list (list 0 crdt--max-value)))
         (crdt--install-hooks))
     (crdt--uninstall-hooks)
     (crdt--clear-pseudo-cursor-table)
     (setq crdt--overlay-table nil crdt--site-id-list nil
-          crdt--buffer-network-name nil)))
+          crdt--site-id-use-list nil crdt--buffer-network-name nil)))
 
 (defun crdt--clone-buffer-hook ()
   (crdt-mode -1))

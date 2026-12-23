@@ -173,30 +173,40 @@ BOUND is the limit of the search for keywords."
 
 ;; Header line:
 
+(defvar-local key-game-header--cache nil
+  "Last attempt the header was calculated for, along with the header.")
+
 (defun key-game-header--stats ()
   "Statistics about the current level."
-  ;; FIXME: As a general rule, all `:eval` elements of
-  ;; '(mode|header|frame)-format' should use some form of caching.
-  (with-slots (suspended level frame frame-cleared attempts)
-      (key-game-state)
-    (with-slots (intro outro) level
+  (when key-game-mode
+    (with-slots (suspended level frame frame-cleared attempts)
+        (key-game-state)
       (unless (or suspended (key-game-frame-no-stats frame))
-        (concat
-         (mapconcat
-          (lambda (attempts) (if (> attempts 1) "x" "."))
-          (reverse (mapcar #'cdr (if (eq frame outro)
-                                     attempts
-                                   (cdr attempts)))))
-         (let ((latest (cdar attempts)))
-           (cond
-            ((memq frame (list intro outro))
-             "")
-            ((eq latest 0) "o")
-            ((and (eq latest 1) frame-cleared "."))
-            (t "x")))
-         (make-string (- (length (key-game-level-frames level))
-                         (length attempts))
-                      ?-))))))
+        (if (and (car attempts) (equal (car attempts)
+                                       (car key-game-header--cache)))
+            (cdr key-game-header--cache) ;; cache hit!
+          (setq key-game-header--cache
+                (cons (cons (caar attempts) (cdar attempts)) ;; copy list
+                      (concat
+                       (mapconcat
+                        (lambda (attempts) (if (> attempts 1) "x" "."))
+                        (reverse (mapcar
+                                  #'cdr
+                                  (if (eq frame (key-game-level-outro level))
+                                      attempts
+                                    (cdr attempts)))))
+                       (let ((latest (cdar attempts)))
+                         (cond
+                          ((memq frame (list (key-game-level-intro level)
+                                             (key-game-level-outro level)))
+                           "")
+                          ((eq latest 0) "o")
+                          ((and (eq latest 1) frame-cleared "."))
+                          (t "x")))
+                       (make-string (- (length (key-game-level-frames level))
+                                       (length attempts))
+                                    ?-))))
+          (cdr key-game-header--cache))))))
 
 (defun key-game-header--center ()
   "Centered text for the key game header."

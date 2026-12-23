@@ -303,8 +303,8 @@ BOUND is the limit of the search for keywords."
       (with-slots (frames random) current
         (setf frame (key-game--next-frame
                      frames attempts random)))
-      (push (cons frame 0) attempts))
-    (key-game--draw-frame)))
+      (push (cons frame 0) attempts)))
+  (key-game--draw-frame))
 
 (defvar key-game-mode-map (make-sparse-keymap)
   "Keymap for key games.")
@@ -430,17 +430,50 @@ Evaluating a `key-game' form will clear all levels from the game."
        (defconst ,state ,(make-key-game-state)
          ,(concat "The current state of " title "."))
        (function-put ',make-level 'key-game t) ; Used for `font-lock-mode'
-       (eval-when-compile
-         (cl-defmacro ,make-level (name doc-string &rest frames
-                                        &key next random
-                                        (mode ',mode)
-                                        (read-only ,read-only)
-                                        (setup ',setup)
-                                        (max-attempts ,max-attempts)
-                                        (success-message ,success-message)
-                                        (failure-message ,failure-message)
-                                        &allow-other-keys)
-           ,(concat "Create a new level for `" (symbol-name name) "' named NAME.
+
+       (cl-defmacro ,make-level (name doc-string &rest frames
+                                      &key next random
+                                      (mode ',mode)
+                                      (read-only ,read-only)
+                                      (setup ',setup)
+                                      (max-attempts ,max-attempts)
+                                      (success-message ,success-message)
+                                      (failure-message ,failure-message)
+                                      &allow-other-keys)
+         ,(key-game--level-macro-docs name)
+         (declare (indent 1) (doc-string 2) (autoload-macro expand))
+         (let* ((level-sym (intern (format "%s-%s" ',name name)))
+                (level (make-key-game-level
+                        :description doc-string
+                        :random random)))
+           (apply #'key-game--level-add-frames level
+                  :mode mode
+                  :setup setup
+                  :max-attempts max-attempts
+                  :success-message success-message
+                  :failure-message failure-message
+                  frames)
+           `(prog1 (defun ,level-sym ()
+                     ,doc-string
+                     (interactive)
+                     (,',name ,level-sym))
+              :autoload-end
+              (setq ,level-sym ,level)
+              (with-slots (levels) ,',name
+                (if (memq ,level-sym levels)
+                    (setcar (memq ,level-sym levels)
+                            ,level)
+                  (push ,level levels)))))))))
+
+;;;; Utility expressions:
+
+(defun key-game-state ()
+  "Get the value of the current state of `key-game'."
+  (symbol-value (intern (format "%s-state" key-game))))
+
+(defun key-game--level-macro-docs (name)
+  "Create docs for the level creation macro NAME."
+  (format "Create a new level for `%s' named NAME.
 
 DOC-STRING will be used to create the menu entry.
 
@@ -537,91 +570,62 @@ unless RANDOM is non-nil.
 
     Create an level-completion frame for the current level.  Outro
     frames won't contribute to a level's overall score.  The arguments
-    are the same as for (frame ...)")
-           (declare (indent 1) (doc-string 2) (autoload-macro expand))
-           (ignore next)
-           (dolist (k '( :next :random :mode :setup :success-message
-                         :failure-message :max-attempts))
-             (cl-remf frames k))
-           ;; FIXME: IME, you're almost always better off avoiding nested
-           ;; backquotes.  E.g. here, I'd move this code to an auxiliary
-           ;; function defined at top-level.  This would also avoid
-           ;; re-compiling that same code for each and every game, making
-           ;; byte-compiler warnings more precise and easing up debugging
-           ;; also along the way.
-           (let* ((level-sym (intern (format "%s-%s" ',name name)))
-                  (level (make-key-game-level
-                          :description doc-string
-                          :random random)))
-             `(prog1
-                  (defun ,level-sym ()
-                    ,doc-string
-                    (interactive)
-                    (,',name ,level-sym))
-                :autoload-end
-                (cl-macrolet
-                    ((frame* (&rest init &key sequence commands
-                                    keys condition no-stats hints
-                                    (mode ',mode)
-                                    (read-only ,read-only)
-                                    (success-message ,success-message)
-                                    (failure-message ,failure-message)
-                                    (max-attempts ,max-attempts)
-                                    &allow-other-keys)
-                       (dolist (k '( :sequence :commands :keys
-                                     :condition :no-stats :hints :mode
-                                     :read-only :success-message
-                                     :failure-message :max-attempts))
-                         (cl-remf init k))
-                       (when (stringp (car init))
-                         (push `(save-excursion
-                                  (insert (substitute-command-keys
-                                           ,(pop init))))
-                               init))
-                       (unless (string-suffix-p "-mode" (symbol-name mode))
-                         (setq mode (intern (format "%s-mode" mode))))
-                       `(make-key-game-frame
-                         :sequence ',(or sequence commands keys)
-                         :condition ',condition
-                         :hints ',hints
-                         :no-stats ,no-stats
-                         :mode ',mode
-                         :read-only ,read-only
-                         :max-attempts ,max-attempts
-                         :success-message ,success-message
-                         :failure-message ,failure-message
-                         :init (lambda () ,',setup ,@init)))
-                     (frame (&rest init)
-                       `(push (frame* ,@init)
-                              (key-game-level-frames ,,level)))
-                     (intro (&rest init)
-                       `(setf (key-game-level-intro ,,level)
-                              (frame* ,@init)))
-                     (outro (&rest init)
-                       `(setf (key-game-level-outro ,,level)
-                              (frame* ,@init))))
-                  ,@frames
-                  (unless (key-game-level-outro ,level)
-                    (outro
-                     :mode fundamental-mode
-                     :read-only t
-                     :init (with-slots (description frames)
-                               (key-game-state-level (key-game-state))
-                             (insert "\n\nCongratulations!\n\nYou've completed "
-                                     description)
-                             (goto-char (point-min))))))
-                (with-slots (levels) ,',name
-                  (if (and (bound-and-true-p ,level-sym)
-                           (memq ,level-sym levels))
-                      (setcar (memq ,level-sym levels)
-                              (setq ,level-sym ,level))
-                    (push (setq ,level-sym ,level) levels))))))))))
+    are the same as for (frame ...)"
+          name))
 
-;;;; Utility expressions:
-
-(defun key-game-state ()
-  "Get the value of the current state of `key-game'."
-  (symbol-value (intern (format "%s-state" key-game))))
+(defun key-game--level-add-frames (level &rest frames)
+  "Create and register a FRAMES with LEVEL."
+  (declare (indent 1))
+  (let (level-options)
+    (while (keywordp (car frames))
+      (if (memq (car frames) '(:next :random))
+          (setq frames (cddr frames))
+        (push (pop frames) level-options)
+        (push (pop frames) level-options)))
+    (setq level-options (reverse level-options))
+    (cl-labels ((frame* (&rest init)
+                  (let (frame-options sequence)
+                    (while (keywordp (car init))
+                      (if (memq (car init) '(:sequence :commands :keys))
+                          (setq sequence (cadr init)
+                                init (cddr init))
+                        (push (pop init) frame-options)
+                        (push (pop init) frame-options)))
+                    (setq frame-options (reverse frame-options))
+                    (when (stringp (car init))
+                      (push `(save-excursion
+                               (insert (substitute-command-keys
+                                        ,(pop init))))
+                            init))
+                    (let ((mode (or (plist-get level-options :mode)
+                                    (plist-get frame-options :mode)
+                                    'fundamental-mode)))
+                      (unless (string-suffix-p "-mode" (symbol-name mode))
+                        (setq mode (intern (format "%s-mode" mode))))
+                      (apply #'make-key-game-frame
+                             :mode mode
+                             :sequence sequence
+                             :init `(lambda ()
+                                      ,(prog1 (plist-get level-options :setup)
+                                         (cl-remf level-options :setup))
+                                      ,@init)
+                             (append frame-options level-options))))))
+      (mapc
+       (lambda (f)
+         (pcase (pop f)
+           ('frame (push (apply #'frame* f) (key-game-level-frames level)))
+           ('intro (setf (key-game-level-intro level) (apply #'frame* f)))
+           ('outro (setf (key-game-level-outro level) (apply #'frame* f)))))
+       frames)
+      (unless (key-game-level-outro level)
+        (setf (key-game-level-outro level)
+              (frame* '( :mode fundamental-mode
+                         :read-only t
+                         (with-slots (description frames)
+                             (key-game-state-level (key-game-state))
+                           (insert "\n\nCongratulations!\n\nYou've completed "
+                                   description)
+                           (goto-char (point-min))))))))))
 
 (defun key-game--post-command-function ()
   "React to the current win state of the current frame."
@@ -695,11 +699,11 @@ unless RANDOM is non-nil.
   "Get the next frame in FRAMES based based on previous ATTEMPTS.
 
 If RANDOM is non-nil, choose randomly from unattempted frames."
-  (if-let* ((random)
-            (remaining (seq-filter
+  (if random
+      (let ((remaining (seq-filter
                         (lambda (f) (not (alist-get f attempts)))
                         frames)))
-      (nth (random (length remaining)) remaining)
+        (nth (random (length remaining)) remaining))
     (if attempts
         (cadr (memq (caar attempts) frames))
       (car frames))))

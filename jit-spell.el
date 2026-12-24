@@ -143,7 +143,10 @@ Can be a string or list of strings."
 It should be a function taking one argument, the word starting position.
 Point is placed just after the word.  This function is also allowed to
 advance the point to signify that checking should resume from that
-point.")
+new position.
+
+A non-nil return value other than `:false' means to not spell-check that
+word.")
 
 (defvar jit-spell--hidden-overlay nil
   "Place to keep track of a hidden overlay near the cursor.")
@@ -377,10 +380,11 @@ REQUEST a list once passed to jit-spell--schedule`."
                   (let ((wstart (match-beginning 0))
                         (wend (match-end 0))
                         (word (match-string 0)))
-                    (unless (or (funcall jit-spell--ignored-p wstart)
-                                (any (lambda (dict)
-                                       (elspell-check dict word))
-                                     dicts))
+                    (when (and (memq (funcall jit-spell--ignored-p wstart)
+                                     '(nil :false))
+                               (not (any (lambda (dict)
+                                           (elspell-check dict word))
+                                         dicts)))
                       (jit-spell--make-overlay wstart wend opoint))))))))))))
 
 (cl-defmethod jit-spell--schedule
@@ -498,7 +502,8 @@ upcoming requests."
                       (pcase-dolist (`(,wstart ,wend . ,corrections)
                                      (nreverse misspellings))
                         (goto-char wend)
-                        (unless (funcall jit-spell--ignored-p wstart)
+                        (when (memq (funcall jit-spell--ignored-p wstart)
+                                    '(nil :false))
                           (overlay-put (jit-spell--make-overlay wstart wend opoint)
                                        'jit-spell-corrections corrections)))))))))))
       (delete-region (point-min) (point-max))
@@ -888,6 +893,12 @@ It can also be bound to a mouse click to pop up the menu."
    (jit-spell-mode
     ;; Major mode support
     (cond
+     ((derived-mode-p 'org-mode)
+      ;; `org-mode-flyspell-verify' is slow, skip running it on
+      ;; regular text.
+      (add-function :before-until (local 'jit-spell--ignored-p)
+                    (lambda (start)
+                      (unless (get-text-property start 'face) :false))))
      ((derived-mode-p 'prog-mode)
       (add-function :before-until (local 'jit-spell--ignored-p)
                     (lambda (start)

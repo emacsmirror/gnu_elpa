@@ -2014,16 +2014,17 @@ CRDT--PROCESS should be bound to The network process for the client connection."
       (crdt--refresh-users-maybe))))
 
 (define-crdt-message-handler login (id)
-  (setf (crdt--session-local-id crdt--session) id)
-  (let ((metadata (gethash nil (crdt--session-contact-table crdt--session))))
-    (when metadata
-      (remhash nil (crdt--session-contact-table crdt--session))
-      (process-send-string
-       crdt--process
-       (crdt--format-message
-        `(contact ,id name ,(crdt--contact-metadata-name metadata))))
-      (puthash id metadata (crdt--session-contact-table crdt--session))))
-  (crdt--refresh-sessions-maybe))
+  (unless (crdt--server-p)              ; server shouldn't receive this
+    (setf (crdt--session-local-id crdt--session) id)
+    (let ((metadata (gethash nil (crdt--session-contact-table crdt--session))))
+      (when metadata
+        (remhash nil (crdt--session-contact-table crdt--session))
+        (process-send-string
+         crdt--process
+         (crdt--format-message
+          `(contact ,id name ,(crdt--contact-metadata-name metadata))))
+        (puthash id metadata (crdt--session-contact-table crdt--session))))
+    (crdt--refresh-sessions-maybe)))
 
 (define-crdt-message-handler challenge (hash)
   (unless (crdt--server-p)             ; server shouldn't receive this
@@ -2927,17 +2928,18 @@ Join with DISPLAY-NAME."
 
 (define-crdt-message-handler fcap
     (fcap-symbol nonce in-states out-states &rest interactive-form)
-  (puthash fcap-symbol
-           (crdt--make-remote-fcap fcap-symbol nonce in-states out-states interactive-form)
-           (crdt--session-remote-fcap-table crdt--session))
-  (when crdt-override-command
-    (advice-add fcap-symbol :around (crdt--make-remote-command-advice fcap-symbol)
-                '((name . crdt-remote-fcap))))
-  (cl-case fcap-symbol
-    ((crdt-get-write-access)
-     (dolist (buffer (hash-table-values (crdt--session-buffer-table crdt--session)))
-       (when buffer
-         (with-current-buffer buffer (read-only-mode -1)))))))
+  (unless (crdt--server-p)              ; server shouldn't receive this
+    (puthash fcap-symbol
+             (crdt--make-remote-fcap fcap-symbol nonce in-states out-states interactive-form)
+             (crdt--session-remote-fcap-table crdt--session))
+    (when crdt-override-command
+      (advice-add fcap-symbol :around (crdt--make-remote-command-advice fcap-symbol)
+                  '((name . crdt-remote-fcap))))
+    (cl-case fcap-symbol
+      ((crdt-get-write-access)
+       (dolist (buffer (hash-table-values (crdt--session-buffer-table crdt--session)))
+         (when buffer
+           (with-current-buffer buffer (read-only-mode -1))))))))
 
 (define-crdt-message-handler funcall
     (user-id logical-clock spawn-user-id

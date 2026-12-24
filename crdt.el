@@ -3019,7 +3019,7 @@ Join with DISPLAY-NAME."
                       (list nil 'crdt-invalid-fcap fcap-symbol))
                   (list nil 'crdt-invalid-fcap fcap-symbol)))
             ((error quit)
-             (list nil (car err) (crdt--readable-encode (cdr err))))))
+             (cl-list* nil (car err) (crdt--readable-encode (cdr err))))))
          (msg (crdt--format-message
                `(return ,user-id ,logical-clock
                         ,state-list ,@(crdt--readable-encode return-message)))))

@@ -689,8 +689,7 @@ synchronization algorithm."
 (defun crdt--call-with-buffer-name (name function)
   "Find CRDT shared buffer associated with NAME and call FUNCTION in it.
 See `crdt--with-buffer-name'."
-  (let (crdt-buffer)
-    (setq crdt-buffer (gethash name (crdt--session-buffer-table crdt--session)))
+  (let ((crdt-buffer (gethash name (crdt--session-buffer-table crdt--session))))
     (when (and crdt-buffer (buffer-live-p crdt-buffer))
       (with-current-buffer crdt-buffer
         (save-restriction
@@ -1174,16 +1173,16 @@ user menu almost always indicate supposed changes in buffer menu."
 It informs other peers that the buffer is killed."
   (when crdt--buffer-network-name
     (puthash crdt--buffer-network-name nil (crdt--session-buffer-table crdt--session))
-    (crdt--broadcast-maybe (crdt--format-message
-                            `(cursor ,crdt--buffer-network-name
-                                     ,(crdt--session-local-id crdt--session) nil nil nil nil)))
-    (when (eq (crdt--session-focused-buffer-name crdt--session) crdt--buffer-network-name)
+    (if (crdt--server-p)
+        (crdt-stop-share-buffer)
       (crdt--broadcast-maybe (crdt--format-message
-                              `(contact ,(crdt--session-local-id crdt--session) focus nil)))
-      (setf (crdt--session-focused-buffer-name crdt--session) nil))
-    (when (crdt--server-p)
-      (crdt-stop-share-buffer))
-    (crdt--refresh-users-maybe)))
+                              `(cursor ,crdt--buffer-network-name
+                                       ,(crdt--session-local-id crdt--session) nil nil nil nil)))
+      (when (eq (crdt--session-focused-buffer-name crdt--session) crdt--buffer-network-name)
+        (crdt--broadcast-maybe (crdt--format-message
+                                `(contact ,(crdt--session-local-id crdt--session) focus nil)))
+        (setf (crdt--session-focused-buffer-name crdt--session) nil))
+      (crdt--refresh-users-maybe))))
 
 ;;; Capabilities
 
@@ -2047,26 +2046,23 @@ CRDT--PROCESS should be bound to The network process for the client connection."
           (lambda (buffer-name)
             (gethash buffer-name (crdt--session-buffer-table crdt--session)))
           buffer-names)))
-    (when notify-names
+    (when (and notify-names (not (crdt--server-p)))
       (warn "Server stopped sharing %s."
             (mapconcat #'identity buffer-names ", "))))
-  (let ((session crdt--session))
-    (dolist (buffer-name buffer-names)
-            (let ((buffer (gethash buffer-name (crdt--session-buffer-table crdt--session))))
-              (remhash buffer-name (crdt--session-buffer-table crdt--session))
-              (when buffer
-                (when (buffer-live-p buffer)
-                  (with-current-buffer buffer
-                    (crdt-mode 0)
-                    (setq-local crdt--session nil))))))
-    (let ((crdt--session session)) ; hack to avoid crdt--session (somehow) get set to nil
-      ;; update focused buffer
-      (maphash (lambda (_k v)
-                 (when (member (crdt--contact-metadata-focus v) buffer-names)
-                   (setf (crdt--contact-metadata-focus v) nil)))
-               (crdt--session-contact-table crdt--session))
-      (crdt--broadcast-maybe crdt--message-string (when crdt--process (crdt--client-id)))
-      (crdt--refresh-users-maybe))))
+  (dolist (buffer-name buffer-names)
+    (let ((buffer (gethash buffer-name (crdt--session-buffer-table crdt--session))))
+      (remhash buffer-name (crdt--session-buffer-table crdt--session))
+      (when (and buffer (buffer-live-p buffer))
+        (with-current-buffer buffer
+          (crdt-mode 0)
+          (setq crdt--session nil)))))
+  ;; update focused buffer
+  (maphash (lambda (_k v)
+             (when (member (crdt--contact-metadata-focus v) buffer-names)
+               (setf (crdt--contact-metadata-focus v) nil)))
+           (crdt--session-contact-table crdt--session))
+  (crdt--broadcast-maybe crdt--message-string nil)
+  (crdt--refresh-users-maybe))
 
 (define-crdt-message-handler login (id)
   (unless (crdt--server-p)              ; server shouldn't receive this
@@ -2428,14 +2424,13 @@ Create a new one if such a CRDT session doesn't exist."
   "Stop sharing buffer with NETWORK-NAME in SESSION."
   (interactive (let ((session (or crdt--session (crdt--read-session-maybe 'server))))
                  (list session (crdt--read-buffer-maybe session))))
-  (if session
-      (let ((crdt--session session)
-            (crdt--process nil)) ; the server is the sender, even inside a remote call
-        (if (crdt--server-p)
-            (let ((remove-message `(remove ,network-name)))
-              (crdt-process-message-1 remove-message))
-          (message "Only server can stop sharing a buffer.")))
-    (message "Not a CRDT shared buffer.")))
+  (unless session
+    (error "Not a CRDT shared buffer"))
+  (with-temp-buffer
+    (setq crdt--session session)
+    (unless (crdt--server-p)
+      (error "Only server can stop sharing a buffer"))
+    (crdt-process-message-1 `(remove ,network-name))))
 
 (defun crdt-generate-certificate (save-path &optional certtool-executable log-file)
   "Generate a self-signed certificate with private key.

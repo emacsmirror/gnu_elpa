@@ -2396,13 +2396,14 @@ Create a new one if such a CRDT session doesn't exist."
 (cl-defun crdt-stop-share-buffer (&optional (session crdt--session)
                                  (network-name crdt--buffer-network-name))
   "Stop sharing buffer with NETWORK-NAME in SESSION."
-  (interactive (let ((session (crdt--read-session-maybe 'server)))
+  (interactive (let ((session (or crdt--session (crdt--read-session-maybe 'server))))
                  (list session (crdt--read-buffer-maybe session))))
   (if session
-      (if (crdt--server-p)
-          (let ((remove-message `(remove ,network-name)))
-            (crdt-process-message-1 remove-message))
-        (message "Only server can stop sharing a buffer."))
+      (let ((crdt--session session))
+        (if (crdt--server-p)
+            (let ((remove-message `(remove ,network-name)))
+              (crdt-process-message-1 remove-message))
+          (message "Only server can stop sharing a buffer.")))
     (message "Not a CRDT shared buffer.")))
 
 (defun crdt-generate-certificate (save-path &optional certtool-executable log-file)

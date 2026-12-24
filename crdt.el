@@ -523,6 +523,11 @@ Also set CRDT--PSEUDO-CURSOR-TABLE to NIL."
           crdt--site-id-use-list nil crdt--buffer-network-name nil)))
 
 (defun crdt--clone-buffer-hook ()
+  ;; don't let the clone share this table with original buffer,
+  ;; otherwise (crdt-mode -1) clear cursors from both buffer
+  (setq crdt--pseudo-cursor-table (make-hash-table))
+  (remove-overlays nil nil 'category 'crdt-pseudo-cursor)
+  (remove-overlays nil nil 'category 'crdt-pseudo-region)
   (crdt-mode -1))
 
 (defvar crdt-mode-map
@@ -1568,6 +1573,7 @@ If MARK-CRDT-ID is NIL, deactivate the pseudo region overlay."
                     (new-region (make-overlay 1 1)))
                 (overlay-put new-cursor 'face `(:background ,(crdt--get-cursor-color user-id)))
                 (overlay-put new-cursor 'category 'crdt-pseudo-cursor)
+                (overlay-put new-region 'category 'crdt-pseudo-region)
                 (overlay-put new-region 'face `(:background ,(crdt--get-region-color user-id) :extend t))
                 (setq ov-pair (puthash user-id (cons new-cursor new-region)
                                        crdt--pseudo-cursor-table))))

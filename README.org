@@ -82,7 +82,7 @@ look like =eins://ipaddress:6540=. If the server uses default port settings,
 
 =M-x crdt-stop-session= stops a session you've started and disconnect
 all other users from it.  This will ask for your confirmation,
-customize =crdt-confirm-stop-session= if you want to disable it.
+customize =crdt-confirm-disconnect= if you want to disable it.
 
 You can also press ~k~ or ~d~ in the session list (show it by =M-x crdt-list-sessions=).
 

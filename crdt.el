@@ -462,6 +462,9 @@ adding/removing actively tracked overlays.")
 (defsubst crdt--client-id ()
   (process-get crdt--process 'client-id))
 
+(defvar crdt--inhibit-overlay-advices nil)
+(defvar crdt--modifying-overlay-metadata nil)
+
 ;;; crdt-mode
 
 (defvar crdt--hooks-alist
@@ -1826,21 +1829,24 @@ CRDT--PROCESS should be bound to the network process for the client connection."
 
       ;; synchronize tracked overlay
       (maphash (lambda (k ov)
-                 (let ((meta (overlay-get ov 'crdt-meta)))
-                   (process-send-string
-                    crdt--process
-                    (crdt--format-message (crdt--overlay-add-message
-                                           (car k) (cdr k)
-                                           (crdt--overlay-metadata-species meta)
-                                           (crdt--overlay-metadata-front-advance meta)
-                                           (crdt--overlay-metadata-rear-advance meta)
-                                           (overlay-start ov)
-                                           (overlay-end ov))))
-                   (cl-loop for (prop value) on (crdt--overlay-metadata-plist meta) by #'cddr
-                         do (process-send-string
-                             crdt--process
-                             (crdt--format-message `(overlay-put ,crdt--buffer-network-name
-                                                                 ,(car k) ,(cdr k) ,prop ,value))))))
+                 (when (overlay-buffer ov) ; skip evaporated overlay
+                   (let ((meta (overlay-get ov 'crdt-meta)))
+                     (process-send-string
+                      crdt--process
+                      (crdt--format-message (crdt--overlay-add-message
+                                             (car k) (cdr k)
+                                             (crdt--overlay-metadata-species meta)
+                                             (crdt--overlay-metadata-front-advance meta)
+                                             (crdt--overlay-metadata-rear-advance meta)
+                                             (overlay-start ov)
+                                             (overlay-end ov))))
+                     (cl-loop for (prop value) on (crdt--overlay-metadata-plist meta) by #'cddr
+                           do (process-send-string
+                               crdt--process
+                               (crdt--format-message
+                                `(overlay-put ,crdt--buffer-network-name
+                                              ,(car k) ,(cdr k)
+                                              ,prop ,(crdt--readable-encode value))))))))
                crdt--overlay-table)
 
       (crdt--send-process-mark-maybe nil)
@@ -1931,8 +1937,12 @@ CRDT--PROCESS should be bound to The network process for the client connection."
                     (goto-char
                      (max (min pos (point-max))
                           (point-min)))))))
+        (let ((crdt--inhibit-overlay-advices t))
+          (maphash (lambda (_k ov) (delete-overlay ov)) crdt--overlay-table))
+        (clrhash crdt--overlay-table)
         (erase-buffer)
-        (crdt--load-ids ids)))
+        (crdt--load-ids ids)
+        (when crdt-visualize-author-mode (crdt--visualize-author))))
     (crdt--refresh-buffers-maybe)))
 
 (define-crdt-message-handler ready (buffer-name mode)
@@ -2683,10 +2693,6 @@ Join with DISPLAY-NAME."
       new-session)))
 
 ;;; overlay tracking
-
-(defvar crdt--inhibit-overlay-advices nil)
-
-(defvar crdt--modifying-overlay-metadata nil)
 
 (defun crdt--enable-overlay-species (species)
   (push species crdt--enabled-overlay-species)

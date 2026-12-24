@@ -726,6 +726,8 @@ until synchronization is completed, otherwise run body asynchronously."
                      (setq crdt--buffer-sync-callback
                            (lambda () (setq sync-complete t)))
                      (while (not sync-complete)
+                       (unless (buffer-local-value 'crdt--session crdt-buffer)
+                         (error "Buffer %s is no longer shared" crdt-buffer))
                        (accept-process-output))
                      ,@body)
                   `(setq crdt--buffer-sync-callback

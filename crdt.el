@@ -1534,15 +1534,16 @@ update the CRDT-ID for any newly inserted text, and send message to other peers 
     (when (crdt--session-local-id crdt--session)
       (unless crdt--inhibit-update
         (let ((crdt--inhibit-update t))
-          ;; we're only interested in text change
-          ;; ignore property only changes
-          ;; todo: track properties in crdt--enabled-text-properties
+          ;; Detect text changes and property changes in
+          ;; `crdt--enabled-text-properties'. Property changes
+          ;; are treated as delete then insert for now.
           (save-excursion
             (save-restriction
               (goto-char beg)
               (if (and (= length (- end beg))
-                       (equal-including-properties (crdt--changed-string beg length)
-                                                   (crdt--buffer-substring beg end)))
+                       (let ((old (crdt--changed-string beg length)))
+                         (remove-text-properties 0 length '(crdt-id nil) old)
+                         (equal-including-properties old (crdt--buffer-substring beg end))))
                   (crdt--crdt-id-assimilate (crdt--changed-string beg length) beg)
                 (widen)
                 ;; compute messages then send in one batch, otherwise we

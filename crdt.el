@@ -1312,7 +1312,14 @@ Returns a list of (insert type) messages to be sent."
         (unless (crdt--split-maybe)
 	  (when (and not-begin
                      (eq (crdt--id-site starting-id) crdt--site-id)
-                     (crdt--end-of-block-p left-pos))
+                     (crdt--end-of-block-p left-pos)
+                     ;; don't let this happen: extend the current block makes id
+                     ;; non-monotonic (larger than text to the right)
+                     (or (not not-end)
+                         (string< (crdt--id-replace-offset starting-id
+                                                           (min (+ left-offset (- end beg))
+                                                                (1- crdt--max-value)))
+                                  (crdt--get-starting-id end))))
             ;; merge crdt id block
             (let* ((max-offset crdt--max-value)
                    (merge-end (min end (+ (- max-offset left-offset 1) beg))))

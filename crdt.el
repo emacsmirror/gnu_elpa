@@ -1154,6 +1154,8 @@ user menu almost always indicate supposed changes in buffer menu."
 (defun crdt-stop-follow ()
   "Stop following user if any."
   (interactive)
+  (unless (and crdt--session (crdt--session-follow-user-id crdt--session))
+    (error "Not following any user"))
   (message "Stop following %s."
            (crdt--contact-metadata-name
             (gethash (crdt--session-follow-user-id crdt--session)

@@ -1335,9 +1335,8 @@ Returns a list of (insert type) messages to be sent."
 (defun crdt--find-id (id pos &optional before)
   "Find the first position *after* ID if BEFORE is NIL or *before* ID otherwise.
 Start the search from POS.
-This function doesn't handle empty string convention in the crdt.el protocol.
-To convert an ID in protocol message to a position in the buffer,
-CRDT--ID-TO-POS is usually more appropriate."
+Empty string ID means the beginning of the buffer if BEFORE is NIL,
+or the end of the buffer otherwise."
   (let* ((left-pos (previous-single-property-change (min (1+ pos) (point-max))
                                                     'crdt-id nil (point-min)))
          (left-id (crdt--get-starting-id left-pos))
@@ -1359,6 +1358,8 @@ CRDT--ID-TO-POS is usually more appropriate."
                       (setq left-pos (previous-single-property-change left-pos 'crdt-id nil (point-min)))
                       (setq left-id (crdt--get-starting-id left-pos)))))
       (cl-block nil
+        (when (equal id "")
+          (cl-return (if before (point-max) (point-min))))
         (while t
           (cond ((<= right-pos (point-min))
                  (cl-return (point-min)))
@@ -1545,13 +1546,6 @@ update the CRDT-ID for any newly inserted text, and send message to other peers 
 
 ;;; CRDT point/mark synchronization
 
-(defsubst crdt--id-to-pos (id hint)
-  "Convert CRDT-ID ID to a position in current buffer with best effort.
-Start the search around HINT."
-  (if (> (string-bytes id) 0)
-      (crdt--find-id id hint t)
-    (point-max)))
-
 (defun crdt--remote-cursor (user-id point-position-hint point-crdt-id mark-position-hint mark-crdt-id)
   "Handle remote cursor/mark movement message at USER-ID.
 The cursor for that site is at POINT-CRDT-ID,
@@ -1564,9 +1558,9 @@ If MARK-CRDT-ID is NIL, deactivate the pseudo region overlay."
   (when (and user-id (not (eq user-id (crdt--session-local-id crdt--session))))
     (let ((ov-pair (gethash user-id crdt--pseudo-cursor-table)))
       (if point-crdt-id
-          (let* ((point (crdt--id-to-pos point-crdt-id point-position-hint))
+          (let* ((point (crdt--find-id point-crdt-id point-position-hint t))
                  (mark (if mark-crdt-id
-                           (crdt--id-to-pos mark-crdt-id mark-position-hint)
+                           (crdt--find-id mark-crdt-id mark-position-hint t)
                          point)))
             (unless ov-pair
               (let ((new-cursor (make-overlay 1 1))
@@ -1791,10 +1785,10 @@ The overlay is FRONT-ADVANCE and REAR-ADVANCE, and lies between BEG and END."
                 ,species ,front-advance ,rear-advance
                 ,beg ,(if front-advance
                           (crdt--get-id beg)
-                        (crdt--get-id (1- beg)))
+                        (or (crdt--get-id (1- beg)) ""))
                 ,end ,(if rear-advance
                           (crdt--get-id end)
-                        (crdt--get-id (1- end)))))
+                        (or (crdt--get-id (1- end)) ""))))
 
 (defsubst crdt--generate-challenge ()
   "Generate a challenge string for authentication."
@@ -2771,10 +2765,10 @@ Join with DISPLAY-NAME."
               `(overlay-move ,crdt--buffer-network-name ,(car key) ,(cdr key)
                              ,beg ,(if front-advance
                                        (crdt--get-id beg)
-                                     (crdt--get-id (1- beg)))
+                                     (or (crdt--get-id (1- beg)) ""))
                              ,end ,(if rear-advance
                                        (crdt--get-id end)
-                                     (crdt--get-id (1- end)))))))))))
+                                     (or (crdt--get-id (1- end)) ""))))))))))
   (apply orig-fun ov beg end args))
 
 (define-crdt-message-handler overlay-move
@@ -2900,8 +2894,8 @@ Join with DISPLAY-NAME."
                  (crdt--with-buffer-name-pull ((cadr entry) :sync t)
                    (current-buffer)))
                 (set-window-point (selected-window) (caddr entry)))
-               ((point) (goto-char (apply #'crdt--id-to-pos (cdr entry))))
-               ((mark) (set-mark (apply #'crdt--id-to-pos (cdr entry))))
+               ((point) (goto-char (crdt--find-id (cadr entry) (caddr entry) t)))
+               ((mark) (set-mark (crdt--find-id (cadr entry) (caddr entry) t)))
                ((mark-active transient-mark-mode last-command-event)
                 (push (car entry) vars)
                 (push (crdt--readable-decode (cadr entry)) vals))))
@@ -3238,7 +3232,7 @@ The result DIFF can be used in (CRDT--NAPPLY-DIFF OLD DIFF) to reproduce NEW."
     (crdt--with-recover
       (crdt--without-pending-input
         (save-excursion
-          (goto-char (crdt--id-to-pos crdt-id position-hint))
+          (goto-char (crdt--find-id crdt-id position-hint t))
           (let ((buffer-process (get-buffer-process (current-buffer))))
             (if buffer-process
                 (progn (set-marker (process-mark buffer-process) (point))

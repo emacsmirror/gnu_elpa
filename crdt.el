@@ -2757,20 +2757,26 @@ Join with DISPLAY-NAME."
     ;; should we check if we are in the current buffer?
     (when crdt-mode
       (when crdt--track-overlay-species
-        (crdt--broadcast-maybe
-         (crdt--format-message
-          (crdt--overlay-add-message (crdt--session-local-id crdt--session)
-                                     (crdt--session-local-clock crdt--session)
-                                     crdt--track-overlay-species front-advance rear-advance
-                                     beg end)))
-        (let* ((key (cons (crdt--session-local-id crdt--session)
-                          (crdt--session-local-clock crdt--session)))
-               (meta (crdt--make-overlay-metadata key crdt--track-overlay-species
-                                                  front-advance rear-advance nil)))
-          (puthash key new-overlay crdt--overlay-table)
-          (let ((crdt--inhibit-overlay-advices t)
-                (crdt--modifying-overlay-metadata t))
-            (overlay-put new-overlay 'crdt-meta meta)))
+        (save-restriction
+          (widen)
+          (when (markerp beg)
+            (setq beg (marker-position beg)))
+          (when (markerp end)
+            (setq end (marker-position end)))
+          (crdt--broadcast-maybe
+           (crdt--format-message
+            (crdt--overlay-add-message (crdt--session-local-id crdt--session)
+                                       (crdt--session-local-clock crdt--session)
+                                       crdt--track-overlay-species front-advance rear-advance
+                                       beg end)))
+          (let* ((key (cons (crdt--session-local-id crdt--session)
+                            (crdt--session-local-clock crdt--session)))
+                 (meta (crdt--make-overlay-metadata key crdt--track-overlay-species
+                                                    front-advance rear-advance nil)))
+            (puthash key new-overlay crdt--overlay-table)
+            (let ((crdt--inhibit-overlay-advices t)
+                  (crdt--modifying-overlay-metadata t))
+              (overlay-put new-overlay 'crdt-meta meta))))
         (cl-incf (crdt--session-local-clock crdt--session))))
     new-overlay))
 
@@ -2799,18 +2805,24 @@ Join with DISPLAY-NAME."
     (unless crdt--inhibit-overlay-advices
       (let ((meta (overlay-get ov 'crdt-meta)))
         (when meta ;; to be fixed
-          (let ((key (crdt--overlay-metadata-lamport-timestamp meta))
-                (front-advance (crdt--overlay-metadata-front-advance meta))
-                (rear-advance (crdt--overlay-metadata-rear-advance meta)))
-            (crdt--broadcast-maybe
-             (crdt--format-message
-              `(overlay-move ,crdt--buffer-network-name ,(car key) ,(cdr key)
-                             ,beg ,(if front-advance
-                                       (crdt--get-id beg)
-                                     (or (crdt--get-id (1- beg)) ""))
-                             ,end ,(if rear-advance
-                                       (crdt--get-id end)
-                                     (or (crdt--get-id (1- end)) ""))))))))))
+          (save-restriction
+            (widen)
+            (when (markerp beg)
+                     (setq beg (marker-position beg)))
+            (when (markerp end)
+              (setq end (marker-position end)))
+            (let ((key (crdt--overlay-metadata-lamport-timestamp meta))
+                  (front-advance (crdt--overlay-metadata-front-advance meta))
+                  (rear-advance (crdt--overlay-metadata-rear-advance meta)))
+              (crdt--broadcast-maybe
+               (crdt--format-message
+                `(overlay-move ,crdt--buffer-network-name ,(car key) ,(cdr key)
+                               ,beg ,(if front-advance
+                                         (crdt--get-id beg)
+                                       (or (crdt--get-id (1- beg)) ""))
+                               ,end ,(if rear-advance
+                                         (crdt--get-id end)
+                                       (or (crdt--get-id (1- end)) "")))))))))))
   (apply orig-fun ov beg end args))
 
 (define-crdt-message-handler overlay-move
@@ -2988,6 +3000,7 @@ Join with DISPLAY-NAME."
               (let ((fcap (gethash fcap-symbol (crdt--session-local-fcap-table crdt--session))))
                 (if fcap
                     (if (string-equal nonce (crdt-local-fcap-nonce fcap))
+                        ;; FIXME: make restriction transparent to remote function?
                         (save-mark-and-excursion
                           (save-window-excursion
                             (let ((bindings (crdt--apply-state-list state-list)))
@@ -3014,6 +3027,7 @@ Join with DISPLAY-NAME."
   "Remote call REMOTE-FCAP with ARGS.
 SPAWN-USER-ID is the user ID where the series of remote calls
 originally started."
+  ;; FIXME: make restriction transparent to remote function?
   (let* ((user-id (crdt--session-local-id crdt--session))
          (logical-clock (crdt--session-local-clock crdt--session))
          (msg (crdt--format-message
@@ -3289,17 +3303,19 @@ The result DIFF can be used in (CRDT--NAPPLY-DIFF OLD DIFF) to reproduce NEW."
 (cl-defun crdt--send-process-mark-maybe (&optional (lazy t))
   (let ((buffer-process (get-buffer-process (current-buffer))))
     (when buffer-process
-      (let* ((mark (process-mark buffer-process)))
+      (let ((mark (process-mark buffer-process)))
         (when mark
-          (let* ((mark-pos (marker-position mark)))
+          (let ((mark-pos (marker-position mark)))
             (when mark-pos
-              (let* ((current-id (crdt--get-id mark-pos)))
-                (unless (and lazy (string-equal crdt--last-process-mark-id current-id))
-                  (setq crdt--last-process-mark-id current-id)
-                  (crdt--broadcast-maybe
-                   (crdt--format-message
-                    `(process-mark ,crdt--buffer-network-name
-                                   ,current-id ,mark-pos))))))))))))
+              (save-restriction
+                (widen)
+                (let ((current-id (crdt--get-id mark-pos)))
+                  (unless (and lazy (string-equal crdt--last-process-mark-id current-id))
+                    (setq crdt--last-process-mark-id current-id)
+                    (crdt--broadcast-maybe
+                     (crdt--format-message
+                      `(process-mark ,crdt--buffer-network-name
+                                     ,current-id ,mark-pos)))))))))))))
 
 (defun crdt--process-status-advice (orig-func process)
   (if (crdt--pseudo-process-p process)

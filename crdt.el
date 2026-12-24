@@ -374,6 +374,7 @@ Must be used inside CRDT--WITH-INSERTION-INFORMATION."
   follow-user-id
   my-location-marker ; used to store my location temporarily when crdt-goto-{next,prev}-user
   permissions
+  (return-message-table (make-hash-table))
   (local-fcap-table (make-hash-table))
   (remote-fcap-table (make-hash-table)))
 
@@ -462,7 +463,6 @@ adding/removing actively tracked overlays.")
 
 (defvar crdt--remote-call-spawn-user-id nil
   "The User ID where current remote call (if any) is orignally called.")
-(defvar crdt--return-message-table (make-hash-table))
 
 (defsubst crdt--client-id ()
   (process-get crdt--process 'client-id))
@@ -2421,7 +2421,8 @@ Create a new one if such a CRDT session doesn't exist."
   (interactive (let ((session (or crdt--session (crdt--read-session-maybe 'server))))
                  (list session (crdt--read-buffer-maybe session))))
   (if session
-      (let ((crdt--session session))
+      (let ((crdt--session session)
+            (crdt--process nil)) ; the server is the sender, even inside a remote call
         (if (crdt--server-p)
             (let ((remove-message `(remove ,network-name)))
               (crdt-process-message-1 remove-message))
@@ -3043,7 +3044,7 @@ Join with DISPLAY-NAME."
 (define-crdt-message-handler return (user-id logical-clock state-list success-p &rest return-values)
   (when (eq user-id (crdt--session-local-id crdt--session))
     (puthash logical-clock (cl-list* state-list success-p (crdt--readable-decode return-values))
-             crdt--return-message-table)))
+             (crdt--session-return-message-table crdt--session))))
 
 (cl-defun crdt-remote-apply
     (remote-fcap args &optional (spawn-user-id (crdt--session-local-id crdt--session)))
@@ -3051,8 +3052,11 @@ Join with DISPLAY-NAME."
 SPAWN-USER-ID is the user ID where the series of remote calls
 originally started."
   ;; FIXME: make restriction transparent to remote function?
-  (let* ((user-id (crdt--session-local-id crdt--session))
-         (logical-clock (crdt--session-local-clock crdt--session))
+  (let* ((session crdt--session)
+         (user-id (crdt--session-local-id session))
+         (logical-clock (crdt--session-local-clock session))
+         (process (crdt--session-network-process session))
+         (return-table (crdt--session-return-message-table session))
          (msg (crdt--format-message
                `(funcall ,user-id
                          ,logical-clock ,spawn-user-id
@@ -3062,15 +3066,16 @@ originally started."
                          ,@(mapcar #'crdt--readable-encode args)))))
     (crdt--log-send-network-traffic msg)
     (cl-incf (crdt--session-local-clock crdt--session))
-    (crdt--send-string (crdt--session-network-process crdt--session) msg)
-    (crdt--flush-queue (crdt--session-network-process crdt--session))
-    (while (not (gethash logical-clock crdt--return-message-table))
-      (unless (accept-process-output (crdt--session-network-process crdt--session))
+    (crdt--send-string process msg)
+    (crdt--flush-queue process)
+    (while (not (gethash logical-clock return-table))
+      (unless (accept-process-output process)
         (error "Disconnected while calling %s" (crdt-remote-fcap-name remote-fcap))))
-    (let ((return-message (gethash logical-clock crdt--return-message-table)))
-      (remhash logical-clock crdt--return-message-table)
+    (let ((return-message (gethash logical-clock return-table)))
+      (remhash logical-clock return-table)
       (cl-destructuring-bind (state-list success-p &rest return-values) return-message
-        (crdt--apply-state-list state-list)
+        (let ((crdt--session session))
+          (crdt--apply-state-list state-list))
         (if success-p
             (car return-values)
           (signal (car return-values) (cdr return-values)))))))

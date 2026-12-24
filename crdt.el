@@ -118,7 +118,7 @@ and major mode change in `ready' message handler.")
     crdt-xref-fcaps)
   "A list that describes default policies for public session-scoped functions.
 See `crdt-new-session'.'"
-  :type '(list (or function symbol)))
+  :type '(repeat (choice function symbol)))
 
 (defcustom crdt-override-command t
   "Override local commands with corresponding remote commands when available."

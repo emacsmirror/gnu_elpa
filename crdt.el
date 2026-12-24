@@ -2036,7 +2036,9 @@ CRDT--PROCESS should be bound to The network process for the client connection."
   (cl-symbol-macrolet ((metadata (gethash user-id (crdt--session-contact-table crdt--session))))
     (unless metadata (setf metadata (crdt--make-contact-metadata)))
     (setf (cl-struct-slot-value 'crdt--contact-metadata slot metadata) value))
-  (when (eq user-id (crdt--session-follow-user-id crdt--session))
+  (when (and (eq slot 'focus)
+             value
+             (eq user-id (crdt--session-follow-user-id crdt--session)))
     (crdt--with-buffer-name-pull (value)
       (switch-to-buffer (current-buffer))
       (let ((ov-pair (gethash user-id crdt--pseudo-cursor-table)))

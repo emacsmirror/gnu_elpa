@@ -2246,7 +2246,8 @@ Handle received STRING from PROCESS."
               (process-send-string
                (process-get process 'tuntox-process)
                (crdt--format-message `(leave ,(crdt--session-local-id session))))))
-          (crdt--stop-session session))))))
+          (when (memq session crdt--session-list)
+            (crdt--stop-session session)))))))
 
 ;;; UI commands
 

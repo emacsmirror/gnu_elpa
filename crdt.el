@@ -1054,7 +1054,7 @@ Only server can perform this action."
     (if (crdt--server-p)
         (if (eq user-id (crdt--session-local-id crdt--session))
             (error "Suicide is not allowed")
-          (dolist (p (process-list))
+          (dolist (p (crdt--session-network-clients crdt--session))
             (when (eq (process-get p 'client-id) user-id)
               (delete-process p))))
       (message "Only server can disconnect a user."))))

@@ -1430,19 +1430,29 @@ Mark the insertion as authored by USER-ID."
   "Handle local deletion event and return a message to be sent to other peers.
 The deletion happens between BEG and END, and have LENGTH."
   (let ((outer-end end)
-        (crdt--changed-string (crdt--changed-string beg length)))
-    (crdt--with-insertion-information (beg 0 nil crdt--changed-string nil (length crdt--changed-string))
+        (rest (- (+ beg length) crdt--changed-start))
+        ;; `changed-string' is the part of change captured in *this*
+        ;; `after-change-functions' call. According to (info "(elisp) Change
+        ;; Hooks") one `before-change-functions' may be accompanied by zero or
+        ;; more `after-change-functions' call.
+        (changed-string (crdt--changed-string beg length)))
+    (crdt--with-insertion-information (beg 0 nil changed-string nil length)
       (when (crdt--split-maybe)
 	(let* ((not-end (< outer-end (point-max)))
                (ending-id (when not-end (crdt--get-starting-id outer-end))))
           (when (and not-end (eq starting-id (crdt--get-starting-id outer-end)))
             (crdt--set-id outer-end
-                          (crdt--id-replace-offset ending-id (+ 1 left-offset (length crdt--changed-string))))))))
-    (crdt--with-insertion-information ((length crdt--changed-string) outer-end crdt--changed-string nil 0 nil)
+                          (crdt--id-replace-offset ending-id (+ 1 left-offset length)))))))
+    (crdt--with-insertion-information (length outer-end changed-string nil 0 nil)
       (crdt--split-maybe))
+    ;; the rest may be changed by following `after-change-functions' calls, so
+    ;; give them the correct ID updated by the splits above
+    (when (< rest (length crdt--changed-string))
+      (put-text-property rest (next-single-property-change rest 'crdt-id crdt--changed-string (length crdt--changed-string))
+                         'crdt-id (crdt--get-crdt-id-pair outer-end) crdt--changed-string))
     ;; (crdt--verify-buffer)
     `(delete ,crdt--buffer-network-name ,(crdt--session-local-id crdt--session)
-             ,beg ,@ (crdt--dump-ids 0 (length crdt--changed-string) crdt--changed-string t))))
+             ,beg ,@ (crdt--dump-ids 0 length changed-string t))))
 
 (defun crdt--remote-delete (position-hint id-items)
   "Handle remote deletion message of ID-ITEMS.

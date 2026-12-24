@@ -627,7 +627,7 @@ NAME is included in the report."
               (current-buffer) err ',name)
         (if (crdt--server-p)
             (crdt-stop-share-buffer)
-          (remhash crdt--buffer-network-name (crdt--session-buffer-table crdt--session))
+          (puthash crdt--buffer-network-name nil (crdt--session-buffer-table crdt--session))
           (crdt--refresh-buffers-maybe)
           (crdt-mode -1))))))
 

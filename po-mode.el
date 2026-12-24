@@ -851,9 +851,9 @@ M-S  Ignore path          M-A  Ignore PO file      *M-L  Ignore lexicon
 ;; Font lock based highlighting code.
 (defconst po-font-lock-keywords
   '(
-    ("^# .*\\|^#[:,]?" . font-lock-comment-face)
+    ("^# .*\\|^#[:,=]?" . font-lock-comment-face)
     ("^#:\\(.*\\)" 1 font-lock-constant-face)
-    ("^#,\\(.*\\)" 1 font-lock-function-name-face)
+    ("^#[,=]\\(.*\\)" 1 font-lock-function-name-face)
     ("^\\(\\(msg\\(ctxt\\|id\\(_plural\\)?\\|str\\(\\[[0-9]\\]\\)?\\)\\) \\)?\"\\|\"$"
      . font-lock-keyword-face)
     ("\\\\.\\|%[*$-.0-9hjltuzL]*[a-zA-Z]" . font-lock-variable-name-face)
@@ -870,7 +870,7 @@ M-S  Ignore path          M-A  Ignore PO file      *M-L  Ignore lexicon
 ;;(if (fboundp 'hilit-set-mode-patterns)
 ;;    (hilit-set-mode-patterns 'po-mode
 ;;                             '(("^# .*\\|^#$" nil comment)
-;;                               ("^#[.,:].*" nil include)
+;;                               ("^#[.,#:].*" nil include)
 ;;                               ("^\\(msgid\\|msgstr\\) *\"" nil keyword)
 ;;                               ("^\"\\|\"$" nil keyword))))
 
@@ -1314,22 +1314,46 @@ fuzzy, untranslated, or translated."
   "Add attribute NAME to the current entry, unless it is already there."
   (save-excursion
     (let ((buffer-read-only po-read-only))
+      ;; Do we have it already it the #= line?
       (goto-char po-start-of-entry)
-      (if (re-search-forward "\n#, .*" po-start-of-msgctxt t)
-          (save-restriction
-            (narrow-to-region (match-beginning 0) (match-end 0))
-            (goto-char (point-min))
-            (if (re-search-forward (concat "\\b" name "\\b") nil t)
-                nil
-              (goto-char (point-max))
-              (insert ", " name)))
-        (skip-chars-forward "\n")
-        (while (eq (following-char) ?#)
-          (forward-line 1))
-        (insert "#, " name "\n")))))
+      (if (and (re-search-forward "\n#= .*" po-start-of-msgctxt t)
+               (save-restriction
+                 (narrow-to-region (match-beginning 0) (match-end 0))
+                 (goto-char (point-min))
+                 (re-search-forward (concat "\\b" name "\\b") nil t)))
+          nil
+        ;; Do we have it already it the #, line?
+        (goto-char po-start-of-entry)
+        (if (re-search-forward "\n#, .*" po-start-of-msgctxt t)
+            (save-restriction
+              (narrow-to-region (match-beginning 0) (match-end 0))
+              (goto-char (point-min))
+              (if (re-search-forward (concat "\\b" name "\\b") nil t)
+                  nil
+                ;; Add it to the #, line.
+                (goto-char (point-max))
+                (insert ", " name)))
+          ;; Add a new #, line.
+          (skip-chars-forward "\n")
+          (while (eq (following-char) ?#)
+            (forward-line 1))
+          (insert "#, " name "\n"))))))
 
 (defun po-delete-attribute (name)
   "Delete attribute NAME from the current entry, if any."
+  ;; Delete it from the #= line, if any.
+  (save-excursion
+    (let ((buffer-read-only po-read-only))
+      (goto-char po-start-of-entry)
+      (if (re-search-forward "\n#= .*" po-start-of-msgctxt t)
+          (save-restriction
+            (narrow-to-region (match-beginning 0) (match-end 0))
+            (goto-char (point-min))
+            (if (re-search-forward
+                 (concat "\\(\n#= " name "$\\|, " name "$\\| " name ",\\)")
+                 nil t)
+                (replace-match "" t t))))))
+  ;; Delete it from the #, line, if any.
   (save-excursion
     (let ((buffer-read-only po-read-only))
       (goto-char po-start-of-entry)
@@ -1523,7 +1547,7 @@ If WRAP is not nil, the search may wrap around the buffer."
 
 ;; Fuzzy entries.
 
-(defvar po-fuzzy-regexp "^#, .*fuzzy"
+(defvar po-fuzzy-regexp "^#[,=] .*fuzzy"
   "Regexp matching the string inserted by msgmerge for translations
 which does not match exactly.")
 

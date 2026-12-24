@@ -3001,7 +3001,8 @@ originally started."
     (process-send-string (crdt--session-network-process crdt--session) msg)
     (cl-incf (crdt--session-local-clock crdt--session))
     (while (not (gethash logical-clock crdt--return-message-table))
-      (accept-process-output (crdt--session-network-process crdt--session)))
+      (unless (accept-process-output (crdt--session-network-process crdt--session))
+        (error "Disconnected while calling %s" (crdt-remote-fcap-name remote-fcap))))
     (let ((return-message (gethash logical-clock crdt--return-message-table)))
       (remhash logical-clock crdt--return-message-table)
       (cl-destructuring-bind (state-list success-p &rest return-values) return-message

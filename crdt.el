@@ -517,15 +517,6 @@ variables (e.g. Org does this)."
            (gethash crdt--buffer-network-name
                     (crdt--session-buffer-table crdt--session)))))
 
-(defun crdt--after-change-major-mode ()
-  "Re-enable CRDT-MODE after major mode change."
-  (when (crdt--shared-buffer-p)
-    (crdt--broadcast-maybe
-     (crdt--format-message `(ready ,crdt--buffer-network-name ,major-mode)) nil)
-    (crdt-mode)))
-
-(add-hook 'after-change-major-mode-hook #'crdt--after-change-major-mode)
-
 (define-minor-mode crdt-mode
   "Mode for source collaborative buffers."
   :lighter " CRDT"
@@ -542,6 +533,20 @@ variables (e.g. Org does this)."
     (crdt--clear-pseudo-cursor-table)
     (setq crdt--overlay-table nil crdt--site-id-list nil
           crdt--site-id-use-list nil crdt--buffer-network-name nil)))
+
+(defun crdt--change-major-mode-after-body ()
+  "Re-enable CRDT-MODE after major mode change but before mode hooks."
+  (when (crdt--shared-buffer-p) (crdt-mode)))
+
+(defun crdt--after-change-major-mode ()
+  "Notify clients after server major mode change."
+  (when (crdt--shared-buffer-p)
+    (unless crdt-mode (crdt-mode))
+    (crdt--broadcast-maybe
+     (crdt--format-message `(ready ,crdt--buffer-network-name ,major-mode)) nil)))
+
+(add-hook 'change-major-mode-after-body-hook #'crdt--change-major-mode-after-body)
+(add-hook 'after-change-major-mode-hook #'crdt--after-change-major-mode)
 
 (defun crdt--clone-buffer-hook ()
   ;; don't let the clone share this table with original buffer,

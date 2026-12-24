@@ -1664,6 +1664,7 @@ Send message to other peers about any changes."
   (crdt--with-should-not-error crdt--post-command
     (cond
      ((not (crdt--shared-buffer-p)) (crdt--clone-buffer-hook))
+     (crdt--buffer-sync-callback nil)
      ((crdt--shared-buffer-p)
       ;; CRDT--BEFORE-CHANGE may have sacrificed itself to interrupt a write attempt
       ;; add it back to BEFORE-CHANGE-FUNCTIONS
@@ -2121,7 +2122,10 @@ CRDT--PROCESS should be bound to The network process for the client connection."
              value
              (eq user-id (crdt--session-follow-user-id crdt--session)))
     (crdt--with-buffer-name-pull (value)
-      (switch-to-buffer (current-buffer))
+      (let ((buffer (current-buffer)))
+        ;; don't take the user out of minibuffer
+        (with-selected-window (or (minibuffer-selected-window) (selected-window))
+          (switch-to-buffer buffer)))
       (let ((ov-pair (gethash user-id crdt--pseudo-cursor-table)))
         (when ov-pair (goto-char (overlay-start (car ov-pair)))))))
   (crdt--refresh-users-maybe)

@@ -3334,9 +3334,9 @@ The result DIFF can be used in (CRDT--NAPPLY-DIFF OLD DIFF) to reproduce NEW."
   (unless (crdt--pseudo-process-p process)
     (funcall orig-func process)))
 
-(defun crdt--set-process-query-on-exit-flag-advice (orig-func process)
+(defun crdt--set-process-query-on-exit-flag-advice (orig-func process flag)
   (unless (crdt--pseudo-process-p process)
-    (funcall orig-func process)))
+    (funcall orig-func process flag)))
 
 (defvar crdt--process-advice-alist
   '((process-send-string . crdt--process-send-string-advice)
@@ -3354,7 +3354,7 @@ The result DIFF can be used in (CRDT--NAPPLY-DIFF OLD DIFF) to reproduce NEW."
     (set-process-sentinel . crdt--set-process-sentinel/filter-advice)
     (set-process-filter . crdt--set-process-sentinel/filter-advice)
     (process-query-on-exit-flag . crdt--process-query-on-exit-flag-advice)
-    (process-set-query-on-exit-flag . crdt--set-process-query-on-exit-flag-advice)))
+    (set-process-query-on-exit-flag . crdt--set-process-query-on-exit-flag-advice)))
 
 (defun crdt--install-process-advices ()
   "Globally enable advices for simulating remote buffer process.

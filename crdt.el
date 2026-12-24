@@ -425,7 +425,12 @@ Each element is of the form (CURSOR-OVERLAY . REGION-OVERLAY).")
 
 (crdt--defvar-permanent-local crdt--buffer-network-name)
 
-(crdt--defvar-permanent-local crdt--buffer-sync-callback)
+(crdt--defvar-permanent-local crdt--buffer-sync-callback nil
+  "Function (continuation) to run after buffer synchronization is completed.
+This also functions as a flag -- any non-nil value indicates
+ongoing synchronization.  When there's an ongoing synchronization
+but nothing need to be done afterwards, one should set this to
+#'ignore.")
 
 (crdt--defvar-permanent-local crdt--buffer-pseudo-process)
 
@@ -712,35 +717,32 @@ after synchronization is completed.
 If SYNC is non-nil, block (but allow process filters to run)
 until synchronization is completed, otherwise run body asynchronously."
   (declare (indent 1) (debug (sexp def-body)))
-  `(let (crdt-buffer)
-     (setq crdt-buffer (gethash ,name (crdt--session-buffer-table crdt--session)))
-     (if (and crdt-buffer (buffer-live-p crdt-buffer))
+  `(let ((crdt-buffer (gethash ,name (crdt--session-buffer-table crdt--session))))
+     (unless (or (and crdt-buffer (buffer-live-p crdt-buffer)) (crdt--server-p))
+       (setq crdt-buffer (generate-new-buffer (format "%s<%s>" ,name (crdt--session-urlstr crdt--session))))
+       (puthash ,name crdt-buffer (crdt--session-buffer-table crdt--session))
+       (let ((session crdt--session))
          (with-current-buffer crdt-buffer
-           ,@body)
-       (unless (crdt--server-p)
-         (setq crdt-buffer (generate-new-buffer (format "%s<%s>" ,name (crdt--session-urlstr crdt--session))))
-         (puthash ,name crdt-buffer (crdt--session-buffer-table crdt--session))
-         (let ((session crdt--session))
-           (with-current-buffer crdt-buffer
-             (setq crdt--buffer-network-name ,name)
-             (setq crdt--session session)
-             (crdt-mode)
-             (crdt--broadcast-maybe (crdt--format-message `(get ,,name)))
-             (let ((crdt--inhibit-update t))
-               (insert "Synchronizing with server...")
-               (read-only-mode))
-             ,(if sync
-                  `(let (sync-complete)
-                     (setq crdt--buffer-sync-callback
-                           (lambda () (setq sync-complete t)))
-                     (while (not sync-complete)
-                       (unless (buffer-local-value 'crdt--session crdt-buffer)
-                         (error "Buffer %s is no longer shared" crdt-buffer))
-                       (accept-process-output))
-                     ,@body)
-                  `(setq crdt--buffer-sync-callback
-                         (lambda ()
-                           ,@body)))))))))
+           (setq crdt--buffer-network-name ,name)
+           (setq crdt--session session)
+           (crdt-mode)
+           (setq crdt--buffer-sync-callback #'ignore)
+           (crdt--broadcast-maybe (crdt--format-message `(get ,,name)))
+           (let ((crdt--inhibit-update t))
+             (insert "Synchronizing with server...")
+             (read-only-mode)))))
+     (when (and crdt-buffer (buffer-live-p crdt-buffer))
+       (with-current-buffer crdt-buffer
+         ,@(if sync
+               `((while crdt--buffer-sync-callback
+                   (unless crdt--session
+                     (error "Buffer %s is no longer shared" crdt-buffer))
+                   (accept-process-output))
+                 ,@body)
+             `((let ((body (lambda () ,@body)))
+                 (if crdt--buffer-sync-callback
+                     (add-function :after (local 'crdt--buffer-sync-callback) body)
+                   (funcall body)))))))))
 
 ;;; Session menu
 
@@ -1982,8 +1984,8 @@ CRDT--PROCESS should be bound to The network process for the client connection."
       (when (gethash 'crdt-get-write-access (crdt--session-remote-fcap-table crdt--session))
         (read-only-mode -1))
       (when crdt--buffer-sync-callback
-        (funcall crdt--buffer-sync-callback)
-        (setq crdt--buffer-sync-callback nil)))))
+        (funcall (prog1 crdt--buffer-sync-callback
+                   (setq crdt--buffer-sync-callback nil)))))))
 
 (define-crdt-message-handler error (buffer-name &rest err)
   (unless (crdt--server-p)

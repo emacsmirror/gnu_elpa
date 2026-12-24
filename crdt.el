@@ -171,10 +171,17 @@ this option enabled."
                         (cl-some (lambda (ov)
                                    (and (eq (overlay-get ov 'category) 'crdt-pseudo-cursor)
                                         (overlay-get ov 'before-string)))
-                                 (overlays-in (point-max) (point-max))))
+                                 (remq ov (overlays-in (point-max) (point-max)))))
               (propertize " " 'face (overlay-get ov 'face))))))
     (move-overlay ov pos end)
     (overlay-put ov 'before-string display-string)))
+
+(defun crdt--refresh-cursors-at-end ()
+  "Make sure one of the pseudo cursors at the end of buffer is visible."
+  (mapc (lambda (ov)
+          (when (eq (overlay-get ov 'category) 'crdt-pseudo-cursor)
+            (crdt--move-cursor ov (point-max))))
+        (overlays-in (point-max) (point-max))))
 
 (defun crdt--move-region (ov pos mark)
   "Move pseudo marked region overlay OV to mark between POS and MARK."
@@ -1543,7 +1550,8 @@ update the CRDT-ID for any newly inserted text, and send message to other peers 
     (when (markerp end)
       (setq end (marker-position end)))
     (mapc (lambda (ov)
-            (when (eq (overlay-get ov 'category) 'crdt-pseudo-cursor)
+            (when (and (eq (overlay-get ov 'category) 'crdt-pseudo-cursor)
+                       (= (overlay-start ov) beg))
               (crdt--move-cursor ov beg)))
           (overlays-in beg (min (point-max) (1+ beg))))
     (when (crdt--session-local-id crdt--session)
@@ -1615,7 +1623,8 @@ If MARK-CRDT-ID is NIL, deactivate the pseudo region overlay."
         (when ov-pair
           (remhash user-id crdt--pseudo-cursor-table)
           (delete-overlay (car ov-pair))
-          (delete-overlay (cdr ov-pair)))))))
+          (delete-overlay (cdr ov-pair)))))
+    (crdt--refresh-cursors-at-end)))
 
 (cl-defun crdt--local-cursor (&optional (lazy t))
   "Handle local cursor/mark movement event.
@@ -1628,10 +1637,7 @@ Always return a message otherwise."
                  (eq point crdt--last-point)
                  (eq mark crdt--last-mark))
       (when (or (eq point (point-max)) (eq crdt--last-point (point-max)))
-        (mapc (lambda (ov)
-                (when (eq (overlay-get ov 'category) 'crdt-pseudo-cursor)
-                  (crdt--move-cursor ov (point-max))))
-              (overlays-in (point-max) (point-max))))
+        (crdt--refresh-cursors-at-end))
       (setq crdt--last-point point)
       (setq crdt--last-mark mark)
       (save-restriction

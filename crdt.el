@@ -2498,7 +2498,10 @@ Each element should be one of
   These fcaps are made accessible to every user, in every buffer.
 - a list of `crdt-local-fcap's
   These fcaps are made accessible to every user, in every buffer."
-  (let* ((network-process (make-network-process
+  (let* ((tuntox-p (or (eq crdt-use-tuntox t)
+                       (and (eq crdt-use-tuntox 'confirm)
+                            (yes-or-no-p "Start a tuntox proxy for this session? "))))
+         (network-process (make-network-process
                            :name "CRDT Server"
                            :server t
                            :host "0.0.0.0"
@@ -2515,10 +2518,7 @@ Each element should be one of
                               :host "localhost" :service port
                               :urlstr (format "localhost:%s" port)
                               :network-process network-process
-                              :permissions permissions))
-         (tuntox-p (or (eq crdt-use-tuntox t)
-                       (and (eq crdt-use-tuntox 'confirm)
-                            (yes-or-no-p "Start a tuntox proxy for this session? ")))))
+                              :permissions permissions)))
     (process-put network-process 'crdt-session new-session)
     (push new-session crdt--session-list)
     (if tuntox-p ; TODO: factor this out like `crdt-start-stunnel'

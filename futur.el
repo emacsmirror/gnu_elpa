@@ -199,9 +199,18 @@ and limitations.")
   ;; by causing some process output.
   (unless futur-use-threads
     (let ((proc (start-process "futur-bug80468" nil nil)))
-      (set-process-filter proc #'ignore)
+      (set-process-filter proc #'futur--proc-bug80468-receive)
       (set-process-sentinel proc #'ignore)
       proc)))
+
+(defun futur--proc-bug80468-receive (proc _str)
+  (setf (process-get proc 'futur--input-pending) nil))
+
+(defun futur--proc-bug80468-send (proc)
+  ;; Don't send unconditionally, to avoid filling the pipe.
+  (unless (process-get proc 'futur--input-pending)
+    (setf (process-get proc 'futur--input-pending) t)
+    (process-send-string proc "\n")))
 
 (defvar futur--pending (futur--queue)
   "Pending operations.")
@@ -237,7 +246,7 @@ time or order of execution."
   (if (not futur--background)
       (progn
         (apply #'run-with-timer 0 nil args)
-        (process-send-string futur--proc-bug80468 "\n"))
+        (futur--proc-bug80468-send futur--proc-bug80468))
     (with-mutex futur--pending-mutex
       (futur--queue-enqueue futur--pending args)
       ;; FIXME: Maybe we should have a combo

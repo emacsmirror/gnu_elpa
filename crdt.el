@@ -1593,10 +1593,7 @@ If MARK-CRDT-ID is NIL, deactivate the pseudo region overlay."
             (crdt--move-cursor (car ov-pair) point)
             (crdt--move-region (cdr ov-pair) point mark)
             (when (eq user-id (crdt--session-follow-user-id crdt--session))
-              (goto-char point)
-              (let ((cursor-message (crdt--local-cursor)))
-                (when cursor-message
-                  (crdt--broadcast-maybe (crdt--format-message cursor-message))))))
+              (goto-char point)))
         (when ov-pair
           (remhash user-id crdt--pseudo-cursor-table)
           (delete-overlay (car ov-pair))

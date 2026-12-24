@@ -1170,7 +1170,8 @@ user menu almost always indicate supposed changes in buffer menu."
         (error "Narcissism is not allowed")
       (if (eq user-id (crdt--session-follow-user-id crdt--session))
           (crdt-stop-follow)
-        (setf (crdt--session-follow-user-id crdt--session) user-id))
+        (setf (crdt--session-follow-user-id crdt--session) user-id)
+        (crdt-goto-user crdt--session user-id))
       (crdt--refresh-users-maybe))))
 
 (defun crdt-stop-follow ()

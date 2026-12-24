@@ -23,8 +23,8 @@
 ;; Keywords: i18n gettext
 ;; Created: 1995
 ;; Package-Requires: ((emacs "23"))
-;; Version: 2.33
-(defconst po-mode-version-string "2.33" "Version number of this version of po-mode.el.")
+;; Version: 2.34
+(defconst po-mode-version-string "2.34" "Version number of this version of po-mode.el.")
 
 ;;; Commentary:
 

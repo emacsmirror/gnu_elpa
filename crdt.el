@@ -3547,6 +3547,7 @@ This procedure is non-destructive."
         (funcall orig-func))
     (funcall orig-func)))
 
+(advice-add 'comint-write-input-ring :around #'crdt--comint-write-input-ring-advice)
 (add-hook 'comint-mode-hook #'crdt--comint-mode-hook)
 (add-hook 'crdt-mode-hook #'crdt--comint-mode-hook)
 
@@ -3564,6 +3565,8 @@ This procedure is non-destructive."
 (defun crdt--xref-buffer-mode-hook ()
   (add-to-list 'crdt--enabled-text-properties 'xref-item)
   (add-to-list 'crdt--enabled-text-properties 'xref-group))
+
+(add-hook 'xref--xref-buffer-mode-hook #'crdt--xref-buffer-mode-hook)
 
 (provide 'crdt)
 ;;; crdt.el ends here

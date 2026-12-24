@@ -2093,6 +2093,25 @@ CRDT--PROCESS should be bound to The network process for the client connection."
     (crdt--refresh-users-maybe)
     (crdt--broadcast-maybe crdt--message-string (crdt--client-id))))
 
+(defvar-local crdt--parse-state nil
+  "Last seen (POS . PARSE-STATE) in `crdt--network-filter'.")
+
+(defun crdt--message-complete-p ()
+  "Test if there's a complete message at the start of current buffer.
+Signal `invalid-read-syntax' if the text can't be a message."
+  (goto-char (point-min))
+  (skip-chars-forward " \t\r\n")
+  (unless (or (eobp) (eq (char-after) ?\())
+    (signal 'invalid-read-syntax (list "Not a message")))
+  (goto-char (or (car crdt--parse-state) (point-min)))
+  (let ((state (with-syntax-table emacs-lisp-mode-syntax-table
+                 (parse-partial-sexp (point) (point-max) 0 nil (cdr crdt--parse-state)))))
+    (if (and (= (car state) 0) (eq (char-before) ?\)))
+        (progn (setq crdt--parse-state nil)
+               (goto-char (point-min)))
+      (setq crdt--parse-state (cons (point) state))
+      nil)))
+
 (defun crdt--network-filter (process string)
   "Network filter function for CRDT network processes.
 Handle received STRING from PROCESS."
@@ -2112,7 +2131,8 @@ Handle received STRING from PROCESS."
       (set-marker (process-mark process) (point))
       (goto-char (point-min))
       (condition-case err
-          (while (buffer-live-p (process-buffer process))
+          (while (and (buffer-live-p (process-buffer process))
+                      (crdt--message-complete-p))
             (let ((crdt--process process)
                   (message (read (current-buffer)))
                   (string (buffer-substring-no-properties (point-min) (point))))
@@ -2139,15 +2159,12 @@ Handle received STRING from PROCESS."
                     (process-put process 'challenge
                                  (gnutls-hash-mac 'SHA1 (substring (process-get process 'password)) challenge))
                     (process-send-string process (crdt--format-message `(challenge ,challenge))))))))
-        (end-of-file nil)
-        ((crdt-unrecognized-message invalid-read-syntax)
-         ;; ignore `invalid-read-syntax' caused by valid but incomplete message
-         (unless (and (eq (car err) 'invalid-read-syntax) (eobp))
-           (warn "Error when processing message from %s:%s, disconnecting: %s"
-                 (process-contact process :host) (process-contact process :service) err)
-           (if (crdt--server-p)
-               (delete-process process)
-             (crdt--stop-session crdt--session))))))))
+        ((crdt-unrecognized-message invalid-read-syntax end-of-file)
+         (warn "Error when processing message from %s:%s, disconnecting: %s"
+               (process-contact process :host) (process-contact process :service) err)
+         (if (crdt--server-p)
+             (delete-process process)
+           (crdt--stop-session crdt--session)))))))
 
 (defun crdt--server-process-sentinel (client _message)
   (let ((crdt--session (process-get client 'crdt-session)))

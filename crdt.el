@@ -508,12 +508,18 @@ Also set CRDT--PSEUDO-CURSOR-TABLE to NIL."
              crdt--pseudo-cursor-table)
     (setq crdt--pseudo-cursor-table nil)))
 
+(defsubst crdt--shared-buffer-p ()
+  "Tell if current buffer is really a shared buffer.
+This detects imposter buffers created by copying our buffer local
+variables (e.g. Org does this)."
+  (and crdt--session crdt--buffer-network-name
+       (eq (current-buffer)
+           (gethash crdt--buffer-network-name
+                    (crdt--session-buffer-table crdt--session)))))
+
 (defun crdt--after-change-major-mode ()
   "Re-enable CRDT-MODE after major mode change."
-  (when (and crdt--session crdt--buffer-network-name
-             (eq (current-buffer)
-                 (gethash crdt--buffer-network-name
-                          (crdt--session-buffer-table crdt--session))))
+  (when (crdt--shared-buffer-p)
     (crdt--broadcast-maybe
      (crdt--format-message `(ready ,crdt--buffer-network-name ,major-mode)) nil)
     (crdt-mode)))
@@ -1022,7 +1028,8 @@ Directly return the user name under point if in the user menu."
                (buffer-live-p (crdt--session-user-menu-buffer session)))
     (setf (crdt--session-user-menu-buffer session)
           (generate-new-buffer (format "*CRDT Users %s*" (crdt--session-urlstr session))))
-    (crdt--assimilate-session (crdt--session-user-menu-buffer session))
+    (with-current-buffer (crdt--session-user-menu-buffer session)
+      (setq crdt--session session))
     (crdt-refresh-users (crdt--session-user-menu-buffer session))))
 
 (defun crdt--cycle-user (&optional prev)
@@ -1108,17 +1115,15 @@ Only server can perform this action."
                                ("Focused Buffer" 30 t)]))
 
 ;;;###autoload
-(defun crdt-list-users (&optional session)
+(cl-defun crdt-list-users (&optional (session crdt--session))
   "Display a list of active users working on a SESSION."
   (interactive (list (crdt--read-session-maybe)))
-  (let ((crdt--session session))
-    (with-current-buffer (current-buffer)
-      (unless crdt--session
-        (error "Not a CRDT shared buffer"))
-      (crdt--session-ensure-user-menu-buffer crdt--session)
-      (let ((display-buffer (crdt--session-user-menu-buffer crdt--session)))
-        (crdt-refresh-users display-buffer)
-        (switch-to-buffer-other-window display-buffer)))))
+  (unless session
+    (error "Not a CRDT shared buffer"))
+  (crdt--session-ensure-user-menu-buffer session)
+  (let ((display-buffer (crdt--session-user-menu-buffer session)))
+    (crdt-refresh-users display-buffer)
+    (switch-to-buffer-other-window display-buffer)))
 
 (defun crdt-refresh-users (display-buffer)
   "Refresh the CRDT user menu in DISPLAY-BUFFER."
@@ -1178,7 +1183,7 @@ user menu almost always indicate supposed changes in buffer menu."
 (defun crdt--kill-buffer-hook ()
   "Kill buffer hook for CRDT shared buffers.
 It informs other peers that the buffer is killed."
-  (when crdt--buffer-network-name
+  (when (crdt--shared-buffer-p)
     (puthash crdt--buffer-network-name nil (crdt--session-buffer-table crdt--session))
     (if (crdt--server-p)
         (crdt-stop-share-buffer)
@@ -1520,19 +1525,21 @@ Start the search for those ID-ITEMs around POSITION-HINT."
   "Before change hook used by CRDT-MODE.
 Save the content to be changed (between BEG and END) into CRDT--CHANGED-STRING.
 Request a Site ID if we don't have it yet."
-  (unless crdt--inhibit-update
-    (setq crdt--changed-string (crdt--buffer-substring beg end))
-    (crdt--text-property-assimilate nil beg end 0
-                                    'crdt-id crdt--changed-string)
-    (setq crdt--changed-start beg)
-    (unless crdt--site-id
-      (condition-case nil
-          (setq crdt--site-id
-                (crdt-remote-apply (crdt-get-fcap 'crdt-get-write-access) nil))
-        (crdt-invalid-fcap
-         (read-only-mode)
-         (warn "Write access revoked in %s" crdt--buffer-network-name)
-         (signal 'quit nil))))))
+  (cond (crdt--inhibit-update nil)
+        ((not (crdt--shared-buffer-p)) (crdt--clone-buffer-hook))
+        (t
+         (setq crdt--changed-string (crdt--buffer-substring beg end))
+         (crdt--text-property-assimilate nil beg end 0
+                                         'crdt-id crdt--changed-string)
+         (setq crdt--changed-start beg)
+         (unless crdt--site-id
+           (condition-case nil
+               (setq crdt--site-id
+                     (crdt-remote-apply (crdt-get-fcap 'crdt-get-write-access) nil))
+             (crdt-invalid-fcap
+              (read-only-mode)
+              (warn "Write access revoked in %s" crdt--buffer-network-name)
+              (signal 'quit nil)))))))
 
 (defsubst crdt--crdt-id-assimilate (template beg &optional object)
   "Make the CRDT-ID property after BEG in OBJECT the same as TEMPLATE.
@@ -1650,21 +1657,24 @@ Always return a message otherwise."
 Check if focused buffer and cursor/mark position are changed.
 Send message to other peers about any changes."
   (crdt--with-should-not-error crdt--post-command
-    ;; CRDT--BEFORE-CHANGE may have sacrificed itself to interrupt a write attempt
-    ;; add it back to BEFORE-CHANGE-FUNCTIONS
-    (add-to-list 'before-change-functions 'crdt--before-change)
-    (unless (eq crdt--buffer-network-name (crdt--session-focused-buffer-name crdt--session))
-      (crdt--broadcast-maybe
-       (crdt--format-message `(contact ,(crdt--session-local-id crdt--session) focus ,crdt--buffer-network-name)))
-      (setf (crdt--session-focused-buffer-name crdt--session) crdt--buffer-network-name)
-      (crdt--refresh-users-maybe))
-    (let ((cursor-message (crdt--local-cursor)))
-      (when cursor-message
-        (crdt--broadcast-maybe (crdt--format-message cursor-message))))
-    ;; process-mark synchronization is dependent on correct CRDT-ID
-    ;; therefore we must do it after the insert/change stuff is done
-    (crdt--send-process-mark-maybe)
-    (crdt--send-variables-maybe)))
+    (cond
+     ((not (crdt--shared-buffer-p)) (crdt--clone-buffer-hook))
+     ((crdt--shared-buffer-p)
+      ;; CRDT--BEFORE-CHANGE may have sacrificed itself to interrupt a write attempt
+      ;; add it back to BEFORE-CHANGE-FUNCTIONS
+      (add-to-list 'before-change-functions 'crdt--before-change)
+      (unless (eq crdt--buffer-network-name (crdt--session-focused-buffer-name crdt--session))
+        (crdt--broadcast-maybe
+         (crdt--format-message `(contact ,(crdt--session-local-id crdt--session) focus ,crdt--buffer-network-name)))
+        (setf (crdt--session-focused-buffer-name crdt--session) crdt--buffer-network-name)
+        (crdt--refresh-users-maybe))
+      (let ((cursor-message (crdt--local-cursor)))
+        (when cursor-message
+          (crdt--broadcast-maybe (crdt--format-message cursor-message))))
+      ;; process-mark synchronization is dependent on correct CRDT-ID
+      ;; therefore we must do it after the insert/change stuff is done
+      (crdt--send-process-mark-maybe)
+      (crdt--send-variables-maybe)))))
 
 ;;; CRDT ID (de)serialization
 

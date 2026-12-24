@@ -122,7 +122,8 @@
 
 (defconst fontaine-faces
   '( default fixed-pitch fixed-pitch-serif variable-pitch
-     mode-line-active mode-line-inactive header-line
+     mode-line-active mode-line-inactive
+     header-line header-line-active header-line-inactive
      line-number tab-bar tab-line
      bold italic)
   "List of faces with relevant font attributes.")
@@ -183,11 +184,17 @@
      :mode-line-inactive-width nil
      :mode-line-inactive-height 1.0
 
-     :header-line-family nil
-     :header-line-weight nil
-     :header-line-slant nil
-     :header-line-width nil
-     :header-line-height 1.0
+     :header-line-active-family nil
+     :header-line-active-weight nil
+     :header-line-active-slant nil
+     :header-line-active-width nil
+     :header-line-active-height 1.0
+
+     :header-line-inactive-family nil
+     :header-line-inactive-weight nil
+     :header-line-inactive-slant nil
+     :header-line-inactive-width nil
+     :header-line-inactive-height 1.0
 
      :line-number-family nil
      :line-number-weight nil
@@ -373,7 +380,13 @@ This is then used to restore the last value with the function
 
 (defun fontaine--get-property (face attribute properties)
   "Get the fontaine property of FACE with ATTRIBUTE in PROPERTIES."
-  (plist-get properties (intern (format ":%s-%s" face attribute))))
+  (or (plist-get properties (intern (format ":%s-%s" face attribute)))
+      ;; NOTE 2026-12-24: In Emacs versions before 31 there was only a
+      ;; `header-line' face.  Now there are distinct faces for active
+      ;; and inactive faces, so we need to cover those as well as the
+      ;; old style.
+      (and (memq face '(header-line-active header-line-inactive))
+           (plist-get properties (intern (format ":header-line-%s" attribute))))))
 
 (defun fontaine--get-face-spec (preset face)
   "Set font properties taken from PRESET to FACE."

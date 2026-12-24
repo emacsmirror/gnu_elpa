@@ -788,10 +788,12 @@ Otherwise, return the list of names for client sessions."
 
 (defsubst crdt--completing-read (prompt collection &optional initial-input)
   "Like (completing-read PROMPT COLLECTION nil t INITIAL-INPUT).
-Do better when there are 0 or 1 candidates."
+Do better when there are 0 or 1 candidates.
+Quit if the input is empty."
   (if collection
       (if (cdr collection)
-          (completing-read prompt collection nil t initial-input)
+          (let ((choice (completing-read prompt collection nil t initial-input)))
+            (if (equal choice "") (signal 'quit nil) choice))
         (car collection))
     (signal 'quit "No candidates")))
 
@@ -903,8 +905,7 @@ Directly return the buffer network name under point if in the buffer menu."
            (if (eq major-mode 'crdt-buffer-menu-mode)
                (or (tabulated-list-get-id) (signal 'quit nil))
              crdt--buffer-network-name))
-      (crdt--read-buffer session)
-      (signal 'quit nil)))
+      (crdt--read-buffer session)))
 
 (defun crdt--do-to-buffer (session network-name f)
   "Apply F to buffer with SESSION and NETWORK-NAME."
@@ -924,7 +925,7 @@ Directly return the buffer network name under point if in the buffer menu."
   (interactive
    (let* ((session (crdt--read-session-maybe))
           (buffers (hash-table-keys (crdt--session-buffer-table session))))
-     (list session (completing-read "Choose a buffer: " buffers nil t))))
+     (list session (crdt--completing-read "Choose a buffer: " buffers))))
   (crdt--do-to-buffer session network-name #'switch-to-buffer))
 
 (defvar crdt-buffer-menu-mode-map
@@ -1005,8 +1006,7 @@ Directly return the user name under point if in the user menu."
   (or (and (eq crdt--session session)
            (eq major-mode 'crdt-user-menu-mode)
            (or (tabulated-list-get-id) (signal 'quit nil)))
-      (crdt--read-user session)
-      (signal 'quit nil)))
+      (crdt--read-user session)))
 
 (defun crdt-goto-user (session user-id)
   "Goto the cursor location of user with USER-ID in SESSION."

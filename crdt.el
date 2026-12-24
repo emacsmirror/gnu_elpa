@@ -744,6 +744,13 @@ until synchronization is completed, otherwise run body asynchronously."
 
 ;;; Session menu
 
+(defun crdt--print-menu ()
+  "Print the menu in current buffer, keeping point at the same entry."
+  (tabulated-list-init-header)
+  (tabulated-list-print t)
+  (dolist (window (get-buffer-window-list nil nil t))
+    (set-window-point window (point))))
+
 (defsubst crdt--get-session-names (server)
   "Get session names for CRDT sessions (from `crdt--session-list').
 If SERVER is non-NIL, return the list of names for server sessions.
@@ -851,8 +858,7 @@ If DISPLAY-BUFFER is provided, display the output there."
                                               ", ")))
              tabulated-list-entries))
           crdt--session-list)
-    (tabulated-list-init-header)
-    (tabulated-list-print)))
+    (crdt--print-menu)))
 
 (defsubst crdt--refresh-sessions-maybe ()
   "Refresh the session menu buffer, if there's any."
@@ -951,12 +957,12 @@ Directly return the buffer network name under point if in the buffer menu."
                                        k (mapconcat #'identity (gethash k tmp-hashtable) ", ")))
                        tabulated-list-entries))
                (crdt--session-buffer-table crdt--session)))
-    (tabulated-list-init-header)
-    (tabulated-list-print)))
+    (crdt--print-menu)))
 
 (defsubst crdt--refresh-buffers-maybe ()
   "Refresh the buffer menu buffer for current session, if there's any."
-  (when (and (crdt--session-buffer-menu-buffer crdt--session) (buffer-live-p (crdt--session-buffer-menu-buffer crdt--session)))
+  (when (and (crdt--session-buffer-menu-buffer crdt--session)
+             (buffer-live-p (crdt--session-buffer-menu-buffer crdt--session)))
     (crdt-refresh-buffers (crdt--session-buffer-menu-buffer crdt--session)))
   (crdt--refresh-sessions-maybe))
 
@@ -1007,7 +1013,8 @@ Directly return the user name under point if in the user menu."
                (buffer-live-p (crdt--session-user-menu-buffer session)))
     (setf (crdt--session-user-menu-buffer session)
           (generate-new-buffer (format "*CRDT Users %s*" (crdt--session-urlstr session))))
-    (crdt--assimilate-session (crdt--session-user-menu-buffer session))))
+    (crdt--assimilate-session (crdt--session-user-menu-buffer session))
+    (crdt-refresh-users (crdt--session-user-menu-buffer session))))
 
 (defun crdt--cycle-user (&optional prev)
   "Move point in user menu buffer and goto its cursor position.
@@ -1119,8 +1126,7 @@ Only server can perform this action."
                                          focused-buffer-name))))
                      tabulated-list-entries))
              (crdt--session-contact-table crdt--session))
-    (tabulated-list-init-header)
-    (tabulated-list-print)))
+    (crdt--print-menu)))
 
 (defsubst crdt--refresh-users-maybe ()
   "Refresh the user menu buffer for current session, if there's any.
@@ -1941,12 +1947,16 @@ CRDT--PROCESS should be bound to The network process for the client connection."
         (unless crdt--buffer-sync-callback
           ;; try to get to the same position after sync,
           ;; if crdt--buffer-sync-callback is not set yet
-          (let ((pos (point)))
+          (let ((pos (point))
+                (window-points (mapcar (lambda (window)
+                                         (cons window (window-point window)))
+                                       (get-buffer-window-list nil nil t))))
             (setq crdt--buffer-sync-callback
                   (lambda ()
-                    (goto-char
-                     (max (min pos (point-max))
-                          (point-min)))))))
+                    (goto-char pos)
+                    (dolist (pair window-points)
+                      (when (eq (window-buffer (car pair)) (current-buffer))
+                        (set-window-point (car pair) (cdr pair))))))))
         (let ((crdt--inhibit-overlay-advices t))
           (maphash (lambda (_k ov) (delete-overlay ov)) crdt--overlay-table))
         (clrhash crdt--overlay-table)
@@ -1997,8 +2007,8 @@ CRDT--PROCESS should be bound to The network process for the client connection."
 (define-crdt-message-handler add (&rest buffer-names)
   (dolist (buffer-name buffer-names)
     (unless (gethash buffer-name (crdt--session-buffer-table crdt--session))
-      (puthash buffer-name nil (crdt--session-buffer-table crdt--session)))
-    (crdt--refresh-buffers-maybe)))
+      (puthash buffer-name nil (crdt--session-buffer-table crdt--session))))
+  (crdt--refresh-buffers-maybe))
 
 (define-crdt-message-handler remove (&rest buffer-names)
   (let ((notify-names

@@ -3166,7 +3166,7 @@ The result DIFF can be used in (CRDT--NAPPLY-DIFF OLD DIFF) to reproduce NEW."
        (if (symbolp scheme) (symbol-value scheme) scheme)))
 
 (defun crdt-unregister-variable (variable)
-  (delq variable crdt-variables))
+  (setq crdt-variables (delq variable crdt-variables)))
 
 (defun crdt-register-variables (variable-entries)
   (dolist (entry variable-entries)

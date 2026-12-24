@@ -638,7 +638,7 @@ If we are the server, ERR is the error we shall report to client."
   (if (crdt--server-p)
       (progn
         (let ((message (crdt--format-message `(error ,crdt--buffer-network-name ,(car err) ,(crdt--readable-encode (cdr err))))))
-          (process-send-string crdt--process message)))
+          (crdt--send-string crdt--process message)))
     (ding)
     (read-only-mode)
     (message "Synchronization error detected, try recovering...")
@@ -734,7 +734,8 @@ until synchronization is completed, otherwise run body asynchronously."
      (when (and crdt-buffer (buffer-live-p crdt-buffer))
        (with-current-buffer crdt-buffer
          ,@(if sync
-               `((while crdt--buffer-sync-callback
+               `((crdt--flush-queue (crdt--session-network-process crdt--session))
+                 (while crdt--buffer-sync-callback
                    (unless crdt--session
                      (error "Buffer %s is no longer shared" crdt-buffer))
                    (accept-process-output))
@@ -1744,6 +1745,25 @@ and the behavior is undefined if OBJECT itself contains this symbol."
   (when crdt--log-network-traffic
     (message "Send %s" message-string)))
 
+(defun crdt--flush-queue (process)
+  "Send all queued messages to PROCESS.
+This may block and may run other filters and timers, and should
+only be called outside change hooks or other critical sections."
+  (unwind-protect
+      (let (queue)
+        (while (and (process-live-p process)
+                    (setq queue (cl-shiftf (process-get process 'send-queue) nil)))
+          (process-send-string process (mapconcat #'identity (nreverse queue) ""))))
+    (process-put process 'send-timer nil)))
+
+(defun crdt--send-string (process string)
+  "Queue STRING to be sent to PROCESS.
+This schedules a timer and never blocks."
+  (push string (process-get process 'send-queue))
+  (unless (process-get process 'send-timer)
+    ;; increase timer delay to simulate network latency, for debugging
+    (process-put process 'send-timer (run-at-time 0 nil #'crdt--flush-queue process))))
+
 (cl-defun crdt--broadcast-maybe (message-string &optional (without t))
   "Broadcast or send MESSAGE-STRING.
 If (CRDT--SESSION-NETWORK-PROCESS CRDT--SESSION) is a server
@@ -1756,16 +1776,10 @@ process, send MESSAGE-STRING to server when WITHOUT is non-nil."
         (when (and (eq (process-status client) 'open)
                    (not (eq (process-get client 'client-id) without)))
           (crdt--log-send-network-traffic message-string)
-          (condition-case err (process-send-string client message-string)
-            (error (message "Failed to send to %s: %s" client (error-message-string err))))
-          ;; (run-at-time 1 nil #'process-send-string client message-string)
-          ;; ^ quick dirty way to simulate network latency, for debugging
-          ))
+          (crdt--send-string client message-string)))
     (when without
       (crdt--log-send-network-traffic message-string)
-      (process-send-string (crdt--session-network-process crdt--session) message-string)
-      ;; (run-at-time 1 nil #'process-send-string (crdt--session-network-process crdt--session) message-string)
-      )))
+      (crdt--send-string (crdt--session-network-process crdt--session) message-string))))
 
 (defvar crdt--message-handler-table (make-hash-table)
   "Map CRDT message type to handler function.")
@@ -1826,12 +1840,12 @@ CRDT--PROCESS should be bound to the network process for the client connection."
   (with-current-buffer buffer
     (save-restriction
       (widen)
-      (process-send-string crdt--process
-                           (crdt--format-message
-                            `(sync
-                              ,crdt--buffer-network-name
-                              ,@ (crdt--dump-ids (point-min) (point-max) nil nil t))))
-      (process-send-string crdt--process (crdt--format-message `(ready ,crdt--buffer-network-name ,major-mode)))
+      (crdt--send-string crdt--process
+                         (crdt--format-message
+                          `(sync
+                            ,crdt--buffer-network-name
+                            ,@ (crdt--dump-ids (point-min) (point-max) nil nil t))))
+      (crdt--send-string crdt--process (crdt--format-message `(ready ,crdt--buffer-network-name ,major-mode)))
 
       ;; synchronize cursor
       (maphash (lambda (user-id ov-pair)
@@ -1842,19 +1856,19 @@ CRDT--PROCESS should be bound to the network process for the client connection."
                           (mark (if (eq point region-beg)
                                     (unless (eq point region-end) region-end)
                                   region-beg)))
-                     (process-send-string crdt--process
-                                          (crdt--format-message
-                                           `(cursor ,crdt--buffer-network-name ,user-id
-                                                    ,point ,(crdt--get-id point)
-                                                    ,mark ,(when mark (crdt--get-id mark))))))))
+                     (crdt--send-string crdt--process
+                                        (crdt--format-message
+                                         `(cursor ,crdt--buffer-network-name ,user-id
+                                                  ,point ,(crdt--get-id point)
+                                                  ,mark ,(when mark (crdt--get-id mark))))))))
                crdt--pseudo-cursor-table)
-      (process-send-string crdt--process (crdt--format-message (crdt--local-cursor nil)))
+      (crdt--send-string crdt--process (crdt--format-message (crdt--local-cursor nil)))
 
       ;; synchronize tracked overlay
       (maphash (lambda (k ov)
                  (when (overlay-buffer ov) ; skip evaporated overlay
                    (let ((meta (overlay-get ov 'crdt-meta)))
-                     (process-send-string
+                     (crdt--send-string
                       crdt--process
                       (crdt--format-message (crdt--overlay-add-message
                                              (car k) (cdr k)
@@ -1864,7 +1878,7 @@ CRDT--PROCESS should be bound to the network process for the client connection."
                                              (overlay-start ov)
                                              (overlay-end ov))))
                      (cl-loop for (prop value) on (crdt--overlay-metadata-plist meta) by #'cddr
-                           do (process-send-string
+                           do (crdt--send-string
                                crdt--process
                                (crdt--format-message
                                 `(overlay-put ,crdt--buffer-network-name
@@ -1886,15 +1900,15 @@ CRDT--PROCESS should be bound to The network process for the client connection."
       (unless client-id
         (process-put crdt--process 'client-id (crdt--session-next-user-id crdt--session))
         (setq client-id (crdt--session-next-user-id crdt--session))
-        (process-send-string crdt--process (crdt--format-message
-                                      `(login ,client-id)))
+        (crdt--send-string crdt--process (crdt--format-message
+                                          `(login ,client-id)))
         (cl-incf (crdt--session-next-user-id crdt--session)))
-      (process-send-string crdt--process (crdt--format-message
-                                          `(add ,@(hash-table-keys (crdt--session-buffer-table crdt--session)))))
+      (crdt--send-string crdt--process (crdt--format-message
+                                        `(add ,@(hash-table-keys (crdt--session-buffer-table crdt--session)))))
       ;; synchronize contact
       (maphash (lambda (k v)
                  (dolist (slot '(name focus))
-                   (process-send-string
+                   (crdt--send-string
                     crdt--process
                     (crdt--format-message
                      `(contact ,k ,slot ,(cl-struct-slot-value 'crdt--contact-metadata slot v))))))
@@ -1904,19 +1918,20 @@ CRDT--PROCESS should be bound to The network process for the client connection."
                         (crdt--session-permissions crdt--session)
                         client-id))
         (setq fcap (crdt--intern-fcap fcap))
-        (process-send-string crdt--process
-                             (crdt--format-message
-                              `(fcap ,(crdt-local-fcap-name fcap)
-                                     ,(crdt-local-fcap-nonce fcap)
-                                     ,(crdt-local-fcap-in-states fcap)
-                                     ,(crdt-local-fcap-out-states fcap)
-                                     ,@ (interactive-form (crdt-local-fcap-proxy fcap)))))))))
+        (crdt--send-string crdt--process
+                           (crdt--format-message
+                            `(fcap ,(crdt-local-fcap-name fcap)
+                                   ,(crdt-local-fcap-nonce fcap)
+                                   ,(crdt-local-fcap-in-states fcap)
+                                   ,(crdt-local-fcap-out-states fcap)
+                                   ,@ (interactive-form (crdt-local-fcap-proxy fcap)))))))))
 
 (define-crdt-message-handler insert (buffer-name user-id crdt-id position-hint content)
   (crdt--with-buffer-name buffer-name
     (crdt--with-recover
       (crdt--without-pending-input
-        (let ((inhibit-read-only t))
+        (let ((inhibit-read-only t)
+              (crdt--inhibit-update t))
           (crdt--remote-insert crdt-id user-id position-hint content)))))
   (crdt--broadcast-maybe crdt--message-string (crdt--client-id)))
 
@@ -1925,7 +1940,8 @@ CRDT--PROCESS should be bound to The network process for the client connection."
   (crdt--with-buffer-name buffer-name
     (crdt--with-recover
       (crdt--without-pending-input
-        (let ((inhibit-read-only t))
+        (let ((inhibit-read-only t)
+              (crdt--inhibit-update t))
           (crdt--remote-delete position-hint id-pairs)))))
   (crdt--broadcast-maybe crdt--message-string (crdt--client-id)))
 
@@ -1944,7 +1960,7 @@ CRDT--PROCESS should be bound to The network process for the client connection."
         (with-current-buffer buffer
           (crdt--without-pending-input
             (crdt--sync-buffer-to-client buffer)))
-      (process-send-string crdt--process (crdt--format-message `(remove ,buffer-name))))))
+      (crdt--send-string crdt--process (crdt--format-message `(remove ,buffer-name))))))
 
 (define-crdt-message-handler sync (buffer-name . ids)
   (unless (crdt--server-p)             ; server shouldn't receive this
@@ -2050,7 +2066,7 @@ CRDT--PROCESS should be bound to The network process for the client connection."
     (let ((metadata (gethash nil (crdt--session-contact-table crdt--session))))
       (when metadata
         (remhash nil (crdt--session-contact-table crdt--session))
-        (process-send-string
+        (crdt--send-string
          crdt--process
          (crdt--format-message
           `(contact ,id name ,(crdt--contact-metadata-name metadata))))
@@ -2148,14 +2164,13 @@ Handle received STRING from PROCESS."
               (delete-region (point-min) (point))
               (goto-char (point-min))
               (if (or (not (crdt--server-p)) (process-get process 'authenticated))
-                  (let ((crdt--inhibit-update t))
-                    (crdt-process-message message string))
+                  (crdt-process-message message string)
                 (cl-block nil
                   (when (eq (car message) 'hello)
                     (cl-destructuring-bind (protocol-version &optional response) (cdr message)
                       (when (version< protocol-version crdt-protocol-version)
-                        (process-send-string process
-                                             (crdt--format-message `(error nil version ,crdt-protocol-version)))
+                        (crdt--send-string process
+                                           (crdt--format-message `(error nil version ,crdt-protocol-version)))
                         (cl-return))
                       (when (or (not (process-get process 'password)) ; server password is empty
                                 (and response (string-equal response (process-get process 'challenge))))
@@ -2165,7 +2180,7 @@ Handle received STRING from PROCESS."
                   (let ((challenge (crdt--generate-challenge)))
                     (process-put process 'challenge
                                  (gnutls-hash-mac 'SHA1 (substring (process-get process 'password)) challenge))
-                    (process-send-string process (crdt--format-message `(challenge ,challenge))))))))
+                    (crdt--send-string process (crdt--format-message `(challenge ,challenge))))))))
         ((crdt-unrecognized-message invalid-read-syntax end-of-file)
          (warn "Error when processing message from %s:%s, disconnecting: %s"
                (process-contact process :host) (process-contact process :service) err)
@@ -2662,7 +2677,7 @@ Join with DISPLAY-NAME."
                   (setf (crdt--session-urlstr new-session) (url-recreate-url url)
                         (crdt--session-network-process new-session) network-process)
                   (process-put network-process 'crdt-session new-session)
-                  (process-send-string
+                  (crdt--send-string
                    network-process
                    (crdt--format-message
                     `(hello ,crdt-protocol-version)))
@@ -3001,8 +3016,7 @@ Join with DISPLAY-NAME."
 (define-crdt-message-handler funcall
     (user-id logical-clock spawn-user-id
              state-list nonce fcap-symbol &rest args)
-  (let* ((crdt--inhibit-update nil)
-         (crdt--remote-call-spawn-user-id spawn-user-id)
+  (let* ((crdt--remote-call-spawn-user-id spawn-user-id)
          (saved-session crdt--session)
          (return-message
           (condition-case err
@@ -3024,7 +3038,7 @@ Join with DISPLAY-NAME."
                `(return ,user-id ,logical-clock
                         ,state-list ,@(crdt--readable-encode return-message)))))
     (crdt--log-send-network-traffic msg)
-    (process-send-string crdt--process msg)))
+    (crdt--send-string crdt--process msg)))
 
 (define-crdt-message-handler return (user-id logical-clock state-list success-p &rest return-values)
   (when (eq user-id (crdt--session-local-id crdt--session))
@@ -3047,8 +3061,9 @@ originally started."
                          ,(crdt-remote-fcap-name remote-fcap)
                          ,@(mapcar #'crdt--readable-encode args)))))
     (crdt--log-send-network-traffic msg)
-    (process-send-string (crdt--session-network-process crdt--session) msg)
     (cl-incf (crdt--session-local-clock crdt--session))
+    (crdt--send-string (crdt--session-network-process crdt--session) msg)
+    (crdt--flush-queue (crdt--session-network-process crdt--session))
     (while (not (gethash logical-clock crdt--return-message-table))
       (unless (accept-process-output (crdt--session-network-process crdt--session))
         (error "Disconnected while calling %s" (crdt-remote-fcap-name remote-fcap))))

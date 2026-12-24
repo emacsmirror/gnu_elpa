@@ -1847,7 +1847,6 @@ CRDT--PROCESS should be bound to the network process for the client connection."
                           `(sync
                             ,crdt--buffer-network-name
                             ,@ (crdt--dump-ids (point-min) (point-max) nil nil t))))
-      (crdt--send-string crdt--process (crdt--format-message `(ready ,crdt--buffer-network-name ,major-mode)))
 
       ;; synchronize cursor
       (maphash (lambda (user-id ov-pair)
@@ -1889,6 +1888,7 @@ CRDT--PROCESS should be bound to the network process for the client connection."
                crdt--overlay-table)
 
       (crdt--send-process-mark-maybe nil)
+      (crdt--send-string crdt--process (crdt--format-message `(ready ,crdt--buffer-network-name ,major-mode)))
       (crdt--send-variables-maybe nil))))
 
 (defun crdt--greet-client ()

@@ -173,53 +173,65 @@ BOUND is the limit of the search for keywords."
 
 ;; Header line:
 
-(defvar-local key-game-header--cache nil
-  "Last attempt the header was calculated for, along with the header.")
+(defvar-local key-game-header--cache
+  '((last-attempt) (level) (desc))
+  "Cache holding header text.")
 
 (defun key-game-header--stats ()
   "Statistics about the current level."
   (with-slots (suspended level frame frame-cleared attempts)
       (key-game-state)
     (unless (or suspended (key-game-frame-no-stats frame))
-      (if (and (car attempts) (equal (car attempts)
-                                     (car key-game-header--cache)))
-          (cdr key-game-header--cache) ;; cache hit!
-        (setq key-game-header--cache
-              (cons (cons (caar attempts) (cdar attempts)) ;; copy list
-                    (concat
-                     (mapconcat
-                      (lambda (attempts) (if (> attempts 1) "x" "."))
-                      (reverse (mapcar
-                                #'cdr
-                                (if (eq frame (key-game-level-outro level))
-                                    attempts
-                                  (cdr attempts)))))
-                     (let ((latest (cdar attempts)))
-                       (cond
-                        ((memq frame (list (key-game-level-intro level)
-                                           (key-game-level-outro level)))
-                         "")
-                        ((eq latest 0) "o")
-                        ((and (eq latest 1) frame-cleared "."))
-                        (t "x")))
-                     (make-string (- (length (key-game-level-frames level))
-                                     (length attempts))
-                                  ?-))))
-        (cdr key-game-header--cache)))))
+      (if (and (car attempts)
+               (equal (car attempts)
+                      (car (alist-get 'last-attempt key-game-header--cache))))
+          (cdr (alist-get 'last-attempt key-game-header--cache)) ;; cache hit!
+        (cdr
+         (setf (alist-get 'last-attempt key-game-header--cache)
+               (cons (cons (caar attempts) (cdar attempts)) ;; copy list
+                     (concat
+                      (mapconcat
+                       (lambda (attempts) (if (> attempts 1) "x" "."))
+                       (reverse (mapcar
+                                 #'cdr
+                                 (if (eq frame (key-game-level-outro level))
+                                     attempts
+                                   (cdr attempts)))))
+                      (let ((latest (cdar attempts)))
+                        (cond
+                         ((memq frame (list (key-game-level-intro level)
+                                            (key-game-level-outro level)))
+                          "")
+                         ((eq latest 0) "o")
+                         ((and (eq latest 1) frame-cleared "."))
+                         (t "x")))
+                      (make-string (- (length (key-game-level-frames level))
+                                      (length attempts))
+                                   ?-)))))))))
 
 (defun key-game-header--center ()
   "Centered text for the key game header."
   (with-slots (title) (symbol-value key-game)
-    (concat (propertize " " 'display `(space :align-to (- center ,(/ (length title) 2))))
-            title)))
+    (unless (equal title (cdr (alist-get 'title key-game-header--cache)))
+      (cdr
+       (setf (alist-get 'title key-game-header--cache)
+             (cons
+              title
+              (concat (propertize " " 'display `(space :align-to (- center ,(/ (length title) 2))))
+                      title)))))))
 
 (defun key-game-header--right ()
   "Right-aligned text for the key game header."
   (with-slots (level suspended) (key-game-state)
     (when (not suspended)
       (let ((desc (key-game-level-description level)))
-        (concat (propertize " " 'display `(space :align-to (- right ,(length desc))))
-                desc)))))
+        (unless (equal desc (cdr (alist-get 'level key-game-header--cache)))
+          (cdr
+           (setf (alist-get 'level key-game-header--cache)
+                 (cons
+                  desc
+                  (concat (propertize " " 'display `(space :align-to (- right ,(length desc))))
+                          desc)))))))))
 
 ;; Commands
 

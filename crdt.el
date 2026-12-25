@@ -2284,14 +2284,14 @@ Handle received STRING from PROCESS."
 
 (defvar crdt-read-settings-map
   (let ((map (make-sparse-keymap)))
-    (define-key map (kbd "<tab>") #'forms-next-field)
+    (define-key map (kbd "TAB") #'forms-next-field)
     (define-key map (kbd "<backtab>") #'forms-prev-field)
     (define-key map "\C-m" #'exit-recursive-edit)
     (define-key map "\C-g" #'abort-recursive-edit)
     (define-key map "\M-n" 'forms-next-record)
     (define-key map "\M-p" 'forms-prev-record)
-    (define-key map (kbd "M->") 'forms-first-record)
-    (define-key map (kbd "M-<") 'forms-last-record)
+    (define-key map (kbd "M-<") 'forms-first-record)
+    (define-key map (kbd "M->") 'forms-last-record)
     (define-key map [remap forms-insert-record] 'ignore)
     ;; (define-key map [remap forms-jump-record] 'ignore)
     (define-key map [remap forms-exit] 'ignore)
@@ -2310,6 +2310,7 @@ a read-only \"--\" value. Returns a list of settings values
 correpsonding to SETTINGS-LIST."
   (with-current-buffer (get-buffer-create buffer-name)
     (let ((enable-local-eval t)
+          (buffer (current-buffer))
           (data-buffer (get-buffer-create (concat " " buffer-name)))
           (default-content-string
            (cl-loop for (_ default) in settings-list
@@ -2356,13 +2357,14 @@ correpsonding to SETTINGS-LIST."
             (let ((debug-on-error nil))
               ;; avoid reaching start/end of history cause recursive edit to abort
               (recursive-edit))
+            ;; make sure we're back to the settings buffer
+            (set-buffer buffer)
             (forms--update)
             (cl-mapcar (lambda (entry data)
                          (funcall (or (caddr entry) #'identity) data))
                        settings-list forms--the-record-list))
-        (kill-buffer (current-buffer))
-        (unless (< (length (window-list)) 2)
-          (delete-window (get-buffer-window (current-buffer))))))))
+        (quit-windows-on buffer)
+        (kill-buffer buffer)))))
 
 (defun crdt--generate-new-name (name names format)
   "Return a string not in NAMES based on NAME and FORMAT."

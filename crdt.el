@@ -2022,6 +2022,7 @@ CRDT--PROCESS should be bound to The network process for the client connection."
         (clrhash crdt--overlay-table)
         (erase-buffer)
         (crdt--load-ids ids)
+        (goto-char (point-min))
         (when crdt-visualize-author-mode (crdt--visualize-author))))
     (crdt--refresh-buffers-maybe)))
 

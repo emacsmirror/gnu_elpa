@@ -602,6 +602,8 @@ variables (e.g. Org does this)."
       (widen)
       (remove-overlays (point-min) (point-max) 'category 'crdt-visualize-author))))
 
+(put 'crdt-visualize-author-mode 'permanent-local t)
+
 ;;; Session state utils
 
 (defsubst crdt--server-p (&optional session)

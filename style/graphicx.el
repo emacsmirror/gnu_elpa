@@ -60,7 +60,9 @@
     ("draft" ("true" "false"))
     ("quiet")
     ("interpolate" ("true" "false"))
-    ("alt"))
+    ("alt")
+    ("actualtext")
+    ("artifact" ("true" "false")))
   "Key=value options for graphicx macros.")
 
 (defun LaTeX-graphicx-key-val-options ()

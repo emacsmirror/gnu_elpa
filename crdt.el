@@ -520,6 +520,7 @@ variables (e.g. Org does this)."
 (define-minor-mode crdt-mode
   "Mode for source collaborative buffers."
   :lighter " CRDT"
+  :interactive nil
   (if crdt-mode
       (progn
         (unless crdt--pseudo-cursor-table

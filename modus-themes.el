@@ -7677,7 +7677,10 @@ defined command's symbol is FAMILY-SUFFIX, like `modus-themes-rotate'."
        (interactive)
        (cl-letf (((symbol-function 'modus-themes-get-themes)
                   (lambda ()
-                    (modus-themes-get-all-known-themes ',family))))
+                    (thread-first
+                      (modus-themes-get-all-known-themes ',family)
+                      (sort #'string-lessp)
+                      (modus-themes-sort 'light)))))
          (call-interactively ',modus-command)))))
 
 ;;;; Generate a palette given the base colors

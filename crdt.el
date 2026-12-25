@@ -2250,7 +2250,8 @@ Handle received STRING from PROCESS."
   (unless (eq (process-status process) 'open)
     (let ((session (process-get process 'crdt-session)))
       (when session
-        (if (and (not (crdt--session-roger-p session))
+        (if (and (memq session crdt--session-list) ; don't downgrade if user disconnects
+                 (not (crdt--session-roger-p session))
                  (process-get process 'crdt--downgrade-continuation))
             ;; This should only happens when we are in the middle of TLS handshake
             (funcall (process-get process 'crdt--downgrade-continuation))

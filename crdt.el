@@ -1568,7 +1568,9 @@ update the CRDT-ID for any newly inserted text, and send message to other peers 
               (crdt--move-cursor ov beg)))
           (overlays-in beg (min (point-max) (1+ beg))))
     (when (crdt--session-local-id crdt--session)
-      (unless crdt--inhibit-update
+      ;; detect and ignore: (insert "") call after-change-functions without
+      ;; before-change-functions beforehand
+      (unless (or crdt--inhibit-update (= 0 length (- end beg)))
         (let ((crdt--inhibit-update t))
           ;; Detect text changes and property changes in
           ;; `crdt--enabled-text-properties'. Property changes

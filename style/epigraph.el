@@ -1,6 +1,6 @@
-;;; epigraph.el --- AUCTeX style for `epigraph.sty' v1.5c  -*- lexical-binding: t; -*-
+;;; epigraph.el --- AUCTeX style for `epigraph.sty' v1.5h  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2012--2024 Free Software Foundation, Inc.
+;; Copyright (C) 2012--2026 Free Software Foundation, Inc.
 
 ;; Author: Mads Jensen <mje@inducks.org>
 ;; Maintainer: auctex-devel@gnu.org
@@ -24,7 +24,7 @@
 
 ;;; Commentary:
 
-;; This file adds support for `epigraph.sty' v1.5c from 2009/09/02.
+;; This file adds support for `epigraph.sty' v1.5h from 2026-11-24.
 
 ;;; Code:
 
@@ -32,9 +32,7 @@
 (require 'latex)
 
 ;; Silence the compiler:
-(declare-function font-latex-add-keywords
-                  "font-latex"
-                  (keywords class))
+(declare-function font-latex-add-keywords "font-latex" (keywords class))
 
 (TeX-add-style-hook
  "epigraph"
@@ -45,6 +43,7 @@
     ;; 2.2 The epigraphs environment
     '("qitem" 2)
     ;; 2.3 General
+    "epigraphnoindent"
     "textflush"
     "epigraphflush"
     "sourceflush"
@@ -71,7 +70,7 @@
                 '("epigraphs" . LaTeX-epigraph-qitem) t)
 
    ;; Append qitem to `LaTeX-item-regexp':
-   (unless (string-match "qitem" LaTeX-item-regexp)
+   (unless (string-search "qitem" LaTeX-item-regexp)
      (setq-local LaTeX-item-regexp
                  (concat LaTeX-item-regexp
                          "\\|"
@@ -83,13 +82,15 @@
               (eq TeX-install-font-lock 'font-latex-setup))
      (font-latex-add-keywords '(("epigraph"     "{{")
                                 ("qitem"        "{{")
-                                ("epigraphhead" "[{"))
+                                ("epigraphhead" "["))
                               'textual)
      (font-latex-add-keywords '(("dropchapter"  "{")
                                 ("undodrop"     ""))
                               'variable)
      (font-latex-add-keywords '("cleartoevenpage")
-                              'warning)))
+                              'warning)
+     (font-latex-add-keywords '("epigraphnoindent")
+                              'function-noarg)))
  TeX-dialect)
 
 (defvar LaTeX-epigraph-package-options nil

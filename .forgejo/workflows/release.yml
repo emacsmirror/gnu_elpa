@@ -5,7 +5,7 @@ on:
 jobs:
   release:
     runs-on: strawburster
-    container: silex/emacs:30-ci
+    container: silex/emacs:31-ci
     steps:
       - name: Checkout
         run: |

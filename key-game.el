@@ -212,7 +212,8 @@ BOUND is the limit of the search for keywords."
 (defun key-game-header--center ()
   "Centered text for the key game header."
   (with-slots (title) (symbol-value key-game)
-    (unless (equal title (cdr (alist-get 'title key-game-header--cache)))
+    (if (equal title (car (alist-get 'title key-game-header--cache)))
+        (cdr (alist-get 'title key-game-header--cache))
       (cdr
        (setf (alist-get 'title key-game-header--cache)
              (cons
@@ -225,7 +226,8 @@ BOUND is the limit of the search for keywords."
   (with-slots (level suspended) (key-game-state)
     (when (not suspended)
       (let ((desc (key-game-level-description level)))
-        (unless (equal desc (cdr (alist-get 'level key-game-header--cache)))
+        (if (equal desc (car (alist-get 'level key-game-header--cache)))
+            (cdr (alist-get 'level key-game-header--cache))
           (cdr
            (setf (alist-get 'level key-game-header--cache)
                  (cons

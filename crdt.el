@@ -560,6 +560,14 @@ variables (e.g. Org does this)."
 (defvar crdt-mode-map
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "M-X") #'crdt-M-x)
+    ;; only bound when following a user and region is not active
+    (define-key map (kbd "C-g")
+      `(menu-item "" crdt-stop-follow
+                  :filter ,(lambda (command)
+                             (and crdt--session
+                                  (crdt--session-follow-user-id crdt--session)
+                                  (not (region-active-p))
+                                  command))))
     map))
 
 (or (assq 'crdt-mode minor-mode-map-alist)

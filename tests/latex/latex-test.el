@@ -1,6 +1,6 @@
 ;;; latex-test.el --- tests for LaTeX mode  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2014-2026  Free Software Foundation, Inc.
+;; Copyright (C) 2014-2026 Free Software Foundation, Inc.
 
 ;; This file is part of AUCTeX.
 
@@ -308,8 +308,8 @@ backend=biber % here is a comment
   (with-temp-buffer
     (LaTeX-mode)
     (TeX-load-style "graphicx")
-    (let (TeX-engine TeX-PDF-mode TeX-PDF-from-DVI
-                     TeX-PDF-via-dvips-ps2pdf TeX-DVI-via-PDFTeX)
+    (let ( TeX-engine TeX-PDF-mode TeX-PDF-from-DVI
+           TeX-PDF-via-dvips-ps2pdf TeX-DVI-via-PDFTeX)
       ;; tests for default engine
       (setq TeX-engine 'default)
       ;; default 1
@@ -373,8 +373,8 @@ backend=biber % here is a comment
        (equal (sort (LaTeX-includegraphics-extensions-list) #'string<)
               (sort '("pdf" "eps" "mps" "ps" "png" "jpe?g" "jpeg" "jpg" "jp2" "jpf"
                       "PDF" "EPS" "MPS" "PS" "PNG"         "JPEG" "JPG" "JP2" "JPF"
-                      "bmp" "pict" "psd" "mac" "tga" "gif" "tif" "tiff"
-                      "BMP" "PICT" "PSD" "MAC" "TGA" "GIF" "TIF" "TIFF")
+                      "bmp" "ai"
+                      "BMP" "AI")
                     #'string<)))
 
       ;; test for other engine
@@ -384,7 +384,11 @@ backend=biber % here is a comment
             TeX-PDF-from-DVI "Dvipdfmx")
       (should
        (equal (sort (LaTeX-includegraphics-extensions-list) #'string<)
-              (sort '("eps" "mps" "EPS" "jpe?g" "pdf" "png") #'string<)))
+              (sort '("pdf" "eps" "mps" "ps" "png" "jpe?g" "jpeg" "jpg" "jp2" "jpf"
+                      "PDF" "EPS" "MPS" "PS" "PNG"         "JPEG" "JPG" "JP2" "JPF"
+                      "bmp" "ai"
+                      "BMP" "AI")
+                    #'string<)))
       ;; other 2
       (setq TeX-PDF-mode nil
             TeX-PDF-from-DVI nil)

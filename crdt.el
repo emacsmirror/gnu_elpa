@@ -1520,12 +1520,13 @@ The deletion happens between BEG and END, and have LENGTH."
 ID-ITEMS should be a list of CONSes of the form (LENGTH . STARTING-ID).
 Start the search for those ID-ITEMs around POSITION-HINT."
   (save-excursion
+    (goto-char position-hint)
     (dolist (id-item id-items)
       (cl-destructuring-bind (length id) id-item
         (let* ((base-length (- (string-bytes id) 2))
                (end-offset (+ (crdt--id-offset id) length))
                (last-id (crdt--id-replace-offset id (1- end-offset))))
-          (goto-char (crdt--find-id id position-hint t))
+          (goto-char (crdt--find-id id (point) t))
           (while (not (or (eobp) (string< last-id (crdt--get-id (point)))))
             (let* ((end-of-block (next-single-property-change (point) 'crdt-id nil (point-max)))
                    (block-length (- end-of-block (point)))

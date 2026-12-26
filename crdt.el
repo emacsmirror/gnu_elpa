@@ -6,7 +6,7 @@
 ;; Maintainer: Qiantan Hong <qhong@alum.mit.edu>
 ;; URL: https://code.librehq.com/qhong/crdt.el
 ;; Keywords: collaboration crdt
-;; Version: 0.3.9
+;; Version: 0.3.10
 ;; Package-Requires: ((emacs "27.1"))
 
 ;; This file is part of GNU Emacs.
@@ -39,7 +39,7 @@
 (require 'nadvice)
 (require 'gnutls)
 
-(defconst crdt-version "0.3.9")
+(defconst crdt-version "0.3.10")
 (defconst crdt-protocol-version "0.3.0")
 
 (defun crdt-version (&optional message)
@@ -1038,8 +1038,10 @@ Directly return the user name under point if in the user menu."
                    (buffer-name (or (crdt--contact-metadata-focus metadata) (cl-return))))
               (crdt--with-buffer-name-pull (buffer-name)
                 (funcall switch-window-function (current-buffer))
-	        (ignore-errors (goto-char (overlay-start (car (gethash user-id crdt--pseudo-cursor-table)))))
-	        t)))
+                (let ((ov (car (gethash user-id crdt--pseudo-cursor-table))))
+                  (when (and ov (overlay-start ov))
+                    (goto-char (overlay-start ov))))
+                t)))
         (message "Doesn't have position information for this user yet.")))))
 
 (defun crdt--session-ensure-user-menu-buffer (session)

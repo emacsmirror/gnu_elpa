@@ -1,3 +1,11 @@
+* Version 0.3.10
+Fix interferences with other packages:
+- adding/removing overlays that we don't know of
+
+Bug fix for =crdt-share-buffer= new session form and =crdt-connect= form on Emacs
+31.3.
+
+Large deletion is now faster.
 * Version 0.3.9
 Fix text synchronization bugs:
 - many users typing at same position

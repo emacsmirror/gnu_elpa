@@ -1611,10 +1611,6 @@ update the CRDT-ID for any newly inserted text, and send message to other peers 
                             (unless (= beg end)
                               (crdt--local-insert beg end)))))
                   (crdt--broadcast-maybe (crdt--format-message message))))))
-          ;; see if region stuff changed
-          (let ((cursor-message (crdt--local-cursor)))
-            (when cursor-message
-              (crdt--broadcast-maybe (crdt--format-message cursor-message))))
           ;; process-mark synchronization is dependent on correct CRDT-ID
           ;; therefore we must do it after the insert/change stuff is done
           (crdt--send-process-mark-maybe)

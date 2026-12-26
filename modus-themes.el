@@ -1865,7 +1865,7 @@ exists in the palette and is associated with a HEX-VALUE.")
      (bg-added-faint     "#c6f6ff")
      (bg-added-refine    "#9adcef")
      (bg-added-fringe    "#1782cc")
-     (fg-added           "#005079")
+     (fg-added           "#004879")
      (fg-added-intense   "#0043aa")
 
      (bg-changed         "#eecfdf")

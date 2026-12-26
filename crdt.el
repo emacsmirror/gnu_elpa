@@ -2330,6 +2330,7 @@ correpsonding to SETTINGS-LIST."
                  concat "\t")))
       (aset default-content-string (1- (length default-content-string)) ?\n)
       (let ((standard-output (current-buffer)))
+        (princ ";; -*- lexical-binding: t; -*-\n")
         (prin1
          `(setq forms-file t
                 forms-number-of-fields ,(length settings-list)
@@ -2366,6 +2367,7 @@ correpsonding to SETTINGS-LIST."
                               (window-height . fit-window-to-buffer)))
             (select-window (get-buffer-window (current-buffer)))
             (forms-last-record)
+            (forms-next-field 1)
             (let ((debug-on-error nil))
               ;; avoid reaching start/end of history cause recursive edit to abort
               (recursive-edit))

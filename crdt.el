@@ -2618,7 +2618,8 @@ Each element should be one of
   (when (if (and crdt-confirm-disconnect
                  (crdt--server-p session)
                  (crdt--session-network-clients session))
-            (yes-or-no-p "There are yet connected clients. Stop session? ")
+            (let ((this-command this-command))
+              (yes-or-no-p "There are yet connected clients. Stop session? "))
           t)
     (dolist (client (crdt--session-network-clients session))
       (when (process-live-p client)

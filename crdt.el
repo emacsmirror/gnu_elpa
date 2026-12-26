@@ -1448,7 +1448,11 @@ or the end of the buffer otherwise."
 The first character of CONTENT has CRDT ID.
 Start the search around POSITION-HINT.
 Mark the insertion as authored by USER-ID."
-  (let* ((beg (crdt--find-id id position-hint)) end)
+  (let* ((beg (crdt--find-id id position-hint))
+         (end nil)
+         ;; save overlays before making changes, because other package may add
+         ;; overlay to our added text
+         (overlays (overlays-at beg)))
     (save-excursion
       (goto-char beg)
       (insert (propertize content 'crdt-author user-id))
@@ -1456,10 +1460,10 @@ Mark the insertion as authored by USER-ID."
       (when crdt-visualize-author-mode
         (crdt--visualize-author-1 beg end user-id))
       ;; work around for input method overlays
-      (cl-loop for ov in (overlays-at beg)
+      (cl-loop for ov in overlays
             do (unless (or (overlay-get ov 'crdt-meta)
                            (memq (overlay-get ov 'category)
-                                 '(crdt-visualize-author crdt-pseudo-cursor)))
+                                 '(crdt-visualize-author crdt-pseudo-cursor crdt-pseudo-region)))
                  (when (eq (overlay-start ov) beg)
                    (move-overlay ov end (overlay-end ov)))))
       (with-silent-modifications
@@ -1899,11 +1903,12 @@ CRDT--PROCESS should be bound to the network process for the client connection."
                           (mark (if (eq point region-beg)
                                     (unless (eq point region-end) region-end)
                                   region-beg)))
-                     (crdt--send-string crdt--process
-                                        (crdt--format-message
-                                         `(cursor ,crdt--buffer-network-name ,user-id
-                                                  ,point ,(crdt--get-id point)
-                                                  ,mark ,(when mark (crdt--get-id mark))))))))
+                     (when point
+                       (crdt--send-string crdt--process
+                                          (crdt--format-message
+                                           `(cursor ,crdt--buffer-network-name ,user-id
+                                                    ,point ,(crdt--get-id point)
+                                                    ,mark ,(when mark (crdt--get-id mark)))))))))
                crdt--pseudo-cursor-table)
       (crdt--send-string crdt--process (crdt--format-message (crdt--local-cursor nil)))
 
@@ -2134,6 +2139,8 @@ CRDT--PROCESS should be bound to The network process for the client connection."
   (cl-symbol-macrolet ((metadata (gethash user-id (crdt--session-contact-table crdt--session))))
     (unless metadata (setf metadata (crdt--make-contact-metadata)))
     (setf (cl-struct-slot-value 'crdt--contact-metadata slot metadata) value))
+  (crdt--refresh-users-maybe)
+  (crdt--broadcast-maybe crdt--message-string (crdt--client-id))
   (when (and (eq slot 'focus)
              value
              (eq user-id (crdt--session-follow-user-id crdt--session)))
@@ -2142,10 +2149,9 @@ CRDT--PROCESS should be bound to The network process for the client connection."
         ;; don't take the user out of minibuffer
         (with-selected-window (or (minibuffer-selected-window) (selected-window))
           (switch-to-buffer buffer)))
-      (let ((ov-pair (gethash user-id crdt--pseudo-cursor-table)))
-        (when ov-pair (goto-char (overlay-start (car ov-pair)))))))
-  (crdt--refresh-users-maybe)
-  (crdt--broadcast-maybe crdt--message-string (crdt--client-id)))
+      (let ((ov (car (gethash user-id crdt--pseudo-cursor-table))))
+        (when (and ov (overlay-start ov))
+          (goto-char (overlay-start ov)))))))
 
 (define-crdt-message-handler leave (user-id)
   (if (and (crdt--server-p) (eq (process-status crdt--process) 'open))

@@ -237,11 +237,32 @@ A server kind is a symbol.")
       (cancel-timer futur-elisp--servers-timer)
       (setq futur-elisp--servers-timer nil))))
 
+(defun futur--read-from-string (str)
+  ;; It's all too frequent for a call to return an error that contains
+  ;; an unreadable object like #<buffer FOO>.  So we add some ad-hoc
+  ;; workaround to try and create an "almost correct" error object.
+  "Like `read-from-string' but fail gracefully for syntax errors in printed errors."
+  (if (not (string-match-p "\\`(:funcall-error [0-9]" str))
+      (read-from-string str)
+    (condition-case nil
+        (read-from-string str)
+      (invalid-read-syntax
+       (let ((data ())
+             (tail (substring str 1 (when (string-match-p ")\\'" str) -1))))
+         (while
+             (condition-case nil
+                 (let ((res (read-from-string tail)))
+                   (push (car res) data)
+                   (setq tail (substring tail (cdr res))))
+               (invalid-read-syntax nil)))
+         (cons (nreverse `(,tail :unreadable-tail . ,data))
+               (length str)))))))
+
 (defun futur-elisp--process-answer (proc sexp-string)
   (process-put proc 'futur--last-time (float-time))
   (pcase-let* ((`(,sexp . ,end)
                 (condition-case err
-                         (read-from-string sexp-string)
+                    (futur--read-from-string sexp-string)
                   (error `((:unreadable-answer ,err
                             ,@(when futur-elisp--include-extra-debug-info
                                 (list sexp-string)))
@@ -320,7 +341,7 @@ A server kind is a symbol.")
     (prin1 sexp (current-buffer))
     (when futur-elisp--include-extra-debug-info
       ;; Check that what we send is `read'able, so we get a better
-      ;; backtrace then when it's detected by the server.
+      ;; backtrace than when it's detected by the server.
       (goto-char (point-min))
       (condition-case err
           (read (current-buffer))

@@ -551,7 +551,9 @@ variables (e.g. Org does this)."
   (when (crdt--shared-buffer-p)
     (unless crdt-mode (crdt-mode))
     (crdt--broadcast-maybe
-     (crdt--format-message `(ready ,crdt--buffer-network-name ,major-mode)) nil)))
+     (crdt--format-message `(ready ,crdt--buffer-network-name ,major-mode))
+     ;; don't echo back for the client sharing the buffer
+     (when crdt--process (crdt--client-id)))))
 
 (add-hook 'change-major-mode-after-body-hook #'crdt--change-major-mode-after-body)
 (add-hook 'after-change-major-mode-hook #'crdt--after-change-major-mode)

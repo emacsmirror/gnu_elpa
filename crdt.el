@@ -485,24 +485,24 @@ adding/removing actively tracked overlays.")
 
 ;;; crdt-mode
 
-(defvar crdt--hooks-alist
-  '((after-change-functions . crdt--after-change)
-    (before-change-functions . crdt--before-change)
-    (post-command-hook . crdt--post-command)
-    (deactivate-mark-hook . crdt--post-command)
-    (kill-buffer-hook . crdt--kill-buffer-hook)
-    (clone-buffer-hook . crdt--clone-buffer-hook)
-    (clone-indirect-buffer-hook . crdt--clone-buffer-hook)))
+(defconst crdt--hooks-alist
+  '((after-change-functions crdt--after-change -90)
+    (before-change-functions crdt--before-change 90)
+    (post-command-hook crdt--post-command)
+    (deactivate-mark-hook crdt--post-command)
+    (kill-buffer-hook crdt--kill-buffer-hook)
+    (clone-buffer-hook crdt--clone-buffer-hook)
+    (clone-indirect-buffer-hook crdt--clone-buffer-hook)))
 
 (defun crdt--install-hooks ()
   "Install the hooks used by CRDT-MODE."
-  (dolist (pair crdt--hooks-alist)
-    (add-hook (car pair) (cdr pair) nil t)))
+  (dolist (item crdt--hooks-alist)
+    (add-hook (car item) (cadr item) (caddr item) t)))
 
 (defun crdt--uninstall-hooks ()
   "Uninstall the hooks used by CRDT-MODE."
-  (dolist (pair crdt--hooks-alist)
-    (remove-hook (car pair) (cdr pair) t)))
+  (dolist (item crdt--hooks-alist)
+    (remove-hook (car item) (cadr item) t)))
 
 (defsubst crdt--clear-pseudo-cursor-table ()
   "Remove all overlays in CRDT--PSEUDO-CURSOR-TABLE.

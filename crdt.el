@@ -796,7 +796,13 @@ until synchronization is completed, otherwise run body asynchronously."
 (defun crdt--print-menu ()
   "Print the menu in current buffer, keeping point at the same entry."
   (tabulated-list-init-header)
-  (tabulated-list-print t)
+  (let ((id (tabulated-list-get-id))
+        (bol (line-beginning-position)))
+    (tabulated-list-print t)
+    ;; try to preserve position when old id is gone
+    (unless (and id (equal id (tabulated-list-get-id)))
+      (goto-char bol)
+      (beginning-of-line)))
   (dolist (window (get-buffer-window-list nil nil t))
     (set-window-point window (point))))
 

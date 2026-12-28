@@ -1557,7 +1557,8 @@ Start the search for those ID-ITEMs around POSITION-HINT."
                 (if (>= length block-length)
                     (delete-char block-length)
                   (delete-char length)
-                  (crdt--set-id (point) (crdt--id-replace-offset starting-id end-offset) eob))))))
+                  (with-silent-modifications
+                    (crdt--set-id (point) (crdt--id-replace-offset starting-id end-offset) eob)))))))
         ;; (crdt--verify-buffer)
         ))))
 

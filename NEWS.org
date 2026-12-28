@@ -1,3 +1,18 @@
+* Version 0.3.11
+Better error message for user commands:
+- when there's no session, user or buffer.
+- use =user-error= and =display-warning= in place of some =error= and =warn=
+- incorrect password now says "Wrong password" rather than silence
+- disconnecting normally now shows a message
+
+Follow user improvements:
+- we now try to show the followed user without stealing focus, so that one can
+  edit another buffer while watching the followed user
+- =C-g= binding for =crdt-stop-follow= is scoped to the following window
+
+Fix some races during error recovery.
+
+Fix stale display of other users' cursor/region in some cases.
 * Version 0.3.10
 Fix interferences with other packages:
 - adding/removing overlays that we don't know of

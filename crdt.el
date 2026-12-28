@@ -6,7 +6,7 @@
 ;; Maintainer: Qiantan Hong <qhong@alum.mit.edu>
 ;; URL: https://code.librehq.com/qhong/crdt.el
 ;; Keywords: collaboration crdt
-;; Version: 0.3.10
+;; Version: 0.3.11
 ;; Package-Requires: ((emacs "27.1"))
 
 ;; This file is part of GNU Emacs.
@@ -39,7 +39,7 @@
 (require 'nadvice)
 (require 'gnutls)
 
-(defconst crdt-version "0.3.10")
+(defconst crdt-version "0.3.11")
 (defconst crdt-protocol-version "0.3.0")
 
 (defun crdt-version (&optional message)

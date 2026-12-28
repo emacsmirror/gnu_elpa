@@ -164,7 +164,7 @@ this option enabled."
 (defun crdt--move-cursor (ov pos)
   "Move pseudo cursor overlay OV to POS."
   ;; Hax!
-  (let* ((eof (eq pos (point-max)))
+  (let* ((eof (> pos (buffer-size)))
          (end (if eof pos (1+ pos)))
          (display-string
           (when eof
@@ -174,8 +174,11 @@ this option enabled."
                                         (overlay-get ov 'before-string)))
                                  (remq ov (overlays-in (point-max) (point-max)))))
               (propertize " " 'face (overlay-get ov 'face))))))
-    (move-overlay ov pos end)
-    (overlay-put ov 'before-string display-string)))
+    (unless (and (eq (overlay-start ov) pos)
+                 (eq (overlay-end ov) end)
+                 (equal (overlay-get ov 'before-string) display-string))
+      (move-overlay ov pos end)
+      (overlay-put ov 'before-string display-string))))
 
 (defun crdt--refresh-cursors-at-end ()
   "Make sure one of the pseudo cursors at the end of buffer is visible."
@@ -1598,6 +1601,8 @@ update the CRDT-ID for any newly inserted text, and send message to other peers 
                        (= (overlay-start ov) beg))
               (crdt--move-cursor ov beg)))
           (overlays-in beg (min (point-max) (1+ beg))))
+    ;; force cursor/mark refresh
+    (setq crdt--last-point t crdt--last-mark t)
     (when (crdt--session-local-id crdt--session)
       ;; detect and ignore: (insert "") call after-change-functions without
       ;; before-change-functions beforehand
@@ -1678,12 +1683,11 @@ Always return a message otherwise."
     (unless (and lazy
                  (eq point crdt--last-point)
                  (eq mark crdt--last-mark))
-      (when (or (eq point (point-max)) (eq crdt--last-point (point-max)))
-        (crdt--refresh-cursors-at-end))
       (setq crdt--last-point point)
       (setq crdt--last-mark mark)
       (save-restriction
         (widen)
+        (crdt--refresh-cursors-at-end)
         `(cursor ,crdt--buffer-network-name ,(crdt--session-local-id crdt--session)
                  ,point ,(crdt--get-id point) ,mark ,(when mark (crdt--get-id mark)))))))
 

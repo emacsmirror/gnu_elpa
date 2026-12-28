@@ -440,6 +440,8 @@ This also functions as a flag -- any non-nil value indicates
 ongoing synchronization.  When there's an ongoing synchronization
 but nothing need to be done afterwards, one should set this to
 #'ignore.")
+(crdt--defvar-permanent-local crdt--waiting-for-sync nil
+  "Whether we have sent `get' but haven't received `sync'.")
 
 (crdt--defvar-permanent-local crdt--buffer-pseudo-process)
 
@@ -534,7 +536,8 @@ variables (e.g. Org does this)."
     (crdt--uninstall-hooks)
     (crdt--clear-pseudo-cursor-table)
     (setq crdt--overlay-table nil crdt--site-id-list nil
-          crdt--site-id-use-list nil crdt--buffer-network-name nil)))
+          crdt--site-id-use-list nil crdt--buffer-network-name nil
+          crdt--waiting-for-sync nil)))
 
 (defun crdt--change-major-mode-after-body ()
   "Re-enable CRDT-MODE after major mode change but before mode hooks."
@@ -669,11 +672,14 @@ If we are the server, ERR is the error we shall report to client."
       (progn
         (let ((message (crdt--format-message `(error ,crdt--buffer-network-name ,(car err) ,(crdt--readable-encode (cdr err))))))
           (crdt--send-string crdt--process message)))
-    (ding)
-    (read-only-mode)
-    (message "Synchronization error detected, try recovering...")
-    (crdt--broadcast-maybe
-     (crdt--format-message `(get ,crdt--buffer-network-name)))))
+    ;; send at most 1 outstanding `get' request
+    (unless crdt--waiting-for-sync
+      (ding)
+      (setq crdt--waiting-for-sync t)
+      (read-only-mode)
+      (message "Synchronization error detected, try recovering...")
+      (crdt--broadcast-maybe
+       (crdt--format-message `(get ,crdt--buffer-network-name))))))
 
 ;;; Shared buffer utils
 
@@ -757,7 +763,8 @@ until synchronization is completed, otherwise run body asynchronously."
            (setq crdt--buffer-network-name ,name)
            (setq crdt--session session)
            (crdt-mode)
-           (setq crdt--buffer-sync-callback #'ignore)
+           (setq crdt--buffer-sync-callback #'ignore
+                 crdt--waiting-for-sync t)
            (crdt--broadcast-maybe (crdt--format-message `(get ,,name)))
            (let ((crdt--inhibit-update t))
              (insert "Synchronizing with server...")
@@ -2017,6 +2024,7 @@ CRDT--PROCESS should be bound to The network process for the client connection."
 (define-crdt-message-handler sync (buffer-name . ids)
   (unless (crdt--server-p)             ; server shouldn't receive this
     (crdt--with-buffer-name buffer-name
+      (setq crdt--waiting-for-sync nil)
       (let ((crdt--inhibit-update t)
             (inhibit-read-only t))
         (unless crdt--buffer-sync-callback
@@ -2043,6 +2051,8 @@ CRDT--PROCESS should be bound to The network process for the client connection."
 
 (define-crdt-message-handler ready (buffer-name mode)
   (crdt--with-buffer-name buffer-name
+    (when crdt--waiting-for-sync
+      (cl-return-from crdt--handle-message-ready))
     (unless (fboundp mode)
       (when (get mode 'crdt-autoload)
         (require (get mode 'crdt-autoload) nil t)))

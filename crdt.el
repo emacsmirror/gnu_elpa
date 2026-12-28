@@ -1991,8 +1991,8 @@ CRDT--PROCESS should be bound to The network process for the client connection."
       (crdt--without-pending-input
         (let ((inhibit-read-only t)
               (crdt--inhibit-update t))
-          (crdt--remote-insert crdt-id user-id position-hint content)))))
-  (crdt--broadcast-maybe crdt--message-string (crdt--client-id)))
+          (crdt--remote-insert crdt-id user-id position-hint content))))
+    (crdt--broadcast-maybe crdt--message-string (crdt--client-id))))
 
 (define-crdt-message-handler delete (buffer-name _user-id position-hint . id-pairs)
   (mapc (lambda (p) (rplaca (cdr p) (cadr p))) id-pairs)
@@ -2001,8 +2001,8 @@ CRDT--PROCESS should be bound to The network process for the client connection."
       (crdt--without-pending-input
         (let ((inhibit-read-only t)
               (crdt--inhibit-update t))
-          (crdt--remote-delete position-hint id-pairs)))))
-  (crdt--broadcast-maybe crdt--message-string (crdt--client-id)))
+          (crdt--remote-delete position-hint id-pairs))))
+    (crdt--broadcast-maybe crdt--message-string (crdt--client-id))))
 
 (define-crdt-message-handler cursor
     (buffer-name user-id point-position-hint point-crdt-id mark-position-hint mark-crdt-id)

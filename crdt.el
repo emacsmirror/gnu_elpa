@@ -2056,20 +2056,22 @@ CRDT--PROCESS should be bound to The network process for the client connection."
     (unless (fboundp mode)
       (when (get mode 'crdt-autoload)
         (require (get mode 'crdt-autoload) nil t)))
-    (cond ((eq major-mode mode) nil)
-          ((not (string-match-p "-mode$" (symbol-name mode))) ; An ad-hoc security check...
-           (warn "Remote session uses mode %s, but I refuse to turn it on because it doesn't look like a mode." mode))
-          ((fboundp mode)
-           (if crdt--inhibit-recover
-               (funcall mode)
-             (condition-case c (funcall mode)
-               ((error quit)
-                (warn "Remote session uses mode %s but it fails to turn on: %s" mode c)))))
-          (t (warn "Remote session uses mode %s, but not available locally." mode)))
-    (unless crdt-mode (crdt-mode))
+    (let ((own-read-only (and buffer-read-only (not crdt--buffer-sync-callback))))
+      (cond ((eq major-mode mode) nil)
+            ((not (string-match-p "-mode$" (symbol-name mode))) ; An ad-hoc security check...
+             (warn "Remote session uses mode %s, but I refuse to turn it on because it doesn't look like a mode." mode))
+            ((fboundp mode)
+             (if crdt--inhibit-recover
+                 (funcall mode)
+               (condition-case c (funcall mode)
+                 ((error quit)
+                  (warn "Remote session uses mode %s but it fails to turn on: %s" mode c)))))
+            (t (warn "Remote session uses mode %s, but not available locally." mode)))
+      (unless crdt-mode (crdt-mode))
+      (when (and (not (crdt--server-p))
+                 (gethash 'crdt-get-write-access (crdt--session-remote-fcap-table crdt--session)))
+        (read-only-mode (if own-read-only 1 -1))))
     (unless (crdt--server-p)
-      (when (gethash 'crdt-get-write-access (crdt--session-remote-fcap-table crdt--session))
-        (read-only-mode -1))
       (when crdt--buffer-sync-callback
         (funcall (prog1 crdt--buffer-sync-callback
                    (setq crdt--buffer-sync-callback nil)))))))

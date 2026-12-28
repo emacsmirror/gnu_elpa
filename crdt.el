@@ -564,15 +564,25 @@ variables (e.g. Org does this)."
   (remove-overlays nil nil 'category 'crdt-pseudo-region)
   (crdt-mode -1))
 
+(defun crdt--following-window-p ()
+  "Whether we're in a window that is following user."
+  (let* ((user-id (crdt--session-follow-user-id crdt--session))
+         (metadata (and user-id (gethash user-id (crdt--session-contact-table crdt--session))))
+         (ov (car (gethash user-id crdt--pseudo-cursor-table))))
+    (and metadata
+         (equal crdt--buffer-network-name (crdt--contact-metadata-focus metadata))
+         (eq (selected-window)
+             (crdt--find-window (current-buffer) (and ov (overlay-start ov)))))))
+
 (defvar crdt-mode-map
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "M-X") #'crdt-M-x)
-    ;; only bound when following a user and region is not active
+    ;; only bound in window following user, and region is not active
     (define-key map (kbd "C-g")
       `(menu-item "" crdt-stop-follow
                   :filter ,(lambda (command)
                              (and crdt--session
-                                  (crdt--session-follow-user-id crdt--session)
+                                  (crdt--following-window-p)
                                   (not (region-active-p))
                                   command))))
     map))

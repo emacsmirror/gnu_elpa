@@ -1718,8 +1718,9 @@ Always return a message otherwise."
     (unless (and lazy
                  (eq point crdt--last-point)
                  (eq mark crdt--last-mark))
-      (setq crdt--last-point point)
-      (setq crdt--last-mark mark)
+      (when lazy
+        (setq crdt--last-point point)
+        (setq crdt--last-mark mark))
       (save-restriction
         (widen)
         (crdt--refresh-cursors-at-end)

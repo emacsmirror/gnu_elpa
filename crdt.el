@@ -810,13 +810,13 @@ Otherwise, return the list of names for client sessions."
 (defsubst crdt--completing-read (prompt collection &optional initial-input)
   "Like (completing-read PROMPT COLLECTION nil t INITIAL-INPUT).
 Do better when there are 0 or 1 candidates.
-Quit if the input is empty."
+Signal error if the input is empty."
   (if collection
       (if (cdr collection)
           (let ((choice (completing-read prompt collection nil t initial-input)))
-            (if (equal choice "") (signal 'quit nil) choice))
+            (if (equal choice "") (user-error "No candidate selected") choice))
         (car collection))
-    (signal 'quit "No candidates")))
+    (user-error "No candidates")))
 
 (defun crdt--read-session (&optional filter)
   "Prompt for a session name and return the corresponding session.
@@ -844,14 +844,15 @@ FILTER can be nil, 'server or 'client."
 Directly return the session name under point if in the session menu.
 FILTER can be nil, 'server or 'client."
   (if (eq major-mode 'crdt-session-menu-mode)
-      (or (tabulated-list-get-id) (signal 'quit nil))
+      (or (tabulated-list-get-id) (user-error "No CRDT session selected"))
     (if (and crdt--session
              (cl-ecase filter
                ((server) (crdt--server-p))
                ((client) (not (crdt--server-p)))
                ((nil) t)))
         crdt--session
-      (or (crdt--read-session filter) (signal 'quit nil)))))
+      (or (crdt--read-session filter)
+          (user-error "No CRDT session selected")))))
 
 (defvar crdt-session-menu-mode-map
   (let ((map (make-sparse-keymap)))
@@ -924,7 +925,7 @@ If DISPLAY-BUFFER is provided, display the output there."
 Directly return the buffer network name under point if in the buffer menu."
   (or (and (eq crdt--session session)
            (if (eq major-mode 'crdt-buffer-menu-mode)
-               (or (tabulated-list-get-id) (signal 'quit nil))
+               (or (tabulated-list-get-id) (user-error "No CRDT buffer selected"))
              crdt--buffer-network-name))
       (crdt--read-buffer session)))
 
@@ -1026,7 +1027,7 @@ Directly return the buffer network name under point if in the buffer menu."
 Directly return the user name under point if in the user menu."
   (or (and (eq crdt--session session)
            (eq major-mode 'crdt-user-menu-mode)
-           (or (tabulated-list-get-id) (signal 'quit nil)))
+           (or (tabulated-list-get-id) (user-error "No CRDT user selected")))
       (crdt--read-user session)))
 
 (defun crdt-goto-user (session user-id)

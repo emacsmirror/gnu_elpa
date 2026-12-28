@@ -1142,6 +1142,13 @@ Only server can perform this action."
     (define-key map (kbd "k") #'crdt-kill-user)
     (define-key map (kbd "d") #'crdt-kill-user)
     (define-key map (kbd "f") #'crdt-follow-user)
+    ;; only bound when following a user and region is not active
+    (define-key map (kbd "C-g")
+                `(menu-item "" crdt-stop-follow
+                            :filter ,(lambda (command)
+                                       (and crdt--session
+                                            (crdt--session-follow-user-id crdt--session)
+                                            command))))
     map))
 
 (define-derived-mode crdt-user-menu-mode tabulated-list-mode
@@ -1205,6 +1212,9 @@ user menu almost always indicate supposed changes in buffer menu."
         (unless (gethash user-id (crdt--session-contact-table crdt--session))
           (error "User has left"))
         (setf (crdt--session-follow-user-id crdt--session) user-id)
+        (message (substitute-command-keys "Following %s, \\[crdt-stop-follow] to stop")
+                 (crdt--contact-metadata-name
+                  (gethash user-id (crdt--session-contact-table crdt--session))))
         (crdt-goto-user crdt--session user-id))
       (crdt--refresh-users-maybe))))
 
@@ -1213,7 +1223,7 @@ user menu almost always indicate supposed changes in buffer menu."
   (interactive)
   (unless (and crdt--session (crdt--session-follow-user-id crdt--session))
     (user-error "Not following any user"))
-  (message "Stop following %s."
+  (message "Stop following %s"
            (crdt--contact-metadata-name
             (gethash (crdt--session-follow-user-id crdt--session)
                      (crdt--session-contact-table crdt--session))))
@@ -2486,7 +2496,8 @@ Create a new one if such a CRDT session doesn't exist."
        (user-error "Current buffer is already shared in a CRDT session"))
      (list (let* ((session-names (mapcar #'crdt--session-urlstr crdt--session-list))
                   (session-name (and session-names
-                                   (completing-read "Choose a session (create if not exist): " session-names))))
+                                     (completing-read "Choose a session (create if empty): "
+                                                      session-names))))
              session-name))))
   (let ((session (crdt--get-session session-name)))
     (crdt--share-buffer

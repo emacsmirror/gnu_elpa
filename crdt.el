@@ -2163,9 +2163,11 @@ but I refuse to turn it on because it doesn't look like a mode." mode))
     (message nil)
     (condition-case nil
         (let ((password (read-passwd
-                         (format "Password for %s:%s: "
+                         (format "%sPassword for %s:%s: "
+                                 (if (process-get crdt--process 'challenged) "Wrong password. " "")
                                  (process-contact (crdt--session-network-process crdt--session) :host)
                                  (process-contact (crdt--session-network-process crdt--session) :service)))))
+          (process-put crdt--process 'challenged t)
           (crdt--broadcast-maybe (crdt--format-message
                                   `(hello ,crdt-protocol-version
                                           ,(gnutls-hash-mac 'SHA1 password hash)))))

@@ -635,6 +635,9 @@ If SESSION is nil, use current CRDT--SESSION."
   `(crdt--contact-metadata-focus
     (gethash (crdt--session-local-id ,session) (crdt--session-contact-table ,session))))
 
+(defun crdt--warn (message &rest args)
+  (display-warning 'crdt (apply #'format message args)))
+
 ;;; Error recovery
 
 (define-error 'crdt-sync-error "CRDT synchronization error")
@@ -659,8 +662,8 @@ NAME is included in the report."
      (condition-case err
          (progn ,@body)
        (error
-        (warn "CRDT mode exited in buffer %s because of error %s inside %s."
-              (current-buffer) err ',name)
+        (crdt--warn "CRDT mode exited in buffer %s because of error %s inside %s."
+                    (current-buffer) err ',name)
         (if (crdt--server-p)
             (crdt-stop-share-buffer)
           (puthash crdt--buffer-network-name nil (crdt--session-buffer-table crdt--session))
@@ -1581,7 +1584,7 @@ Request a Site ID if we don't have it yet."
                      (crdt-remote-apply (crdt-get-fcap 'crdt-get-write-access) nil))
              (crdt-invalid-fcap
               (read-only-mode)
-              (warn "Write access revoked in %s" crdt--buffer-network-name)
+              (crdt--warn "Write access revoked in %s" crdt--buffer-network-name)
               (signal 'quit nil)))))))
 
 (defsubst crdt--crdt-id-assimilate (template beg &optional object)
@@ -2067,14 +2070,16 @@ CRDT--PROCESS should be bound to The network process for the client connection."
     (let ((own-read-only (and buffer-read-only (not crdt--buffer-sync-callback))))
       (cond ((eq major-mode mode) nil)
             ((not (string-match-p "-mode$" (symbol-name mode))) ; An ad-hoc security check...
-             (warn "Remote session uses mode %s, but I refuse to turn it on because it doesn't look like a mode." mode))
+             (crdt--warn "Remote session uses mode %s, \
+but I refuse to turn it on because it doesn't look like a mode." mode))
             ((fboundp mode)
              (if crdt--inhibit-recover
                  (funcall mode)
                (condition-case c (funcall mode)
                  ((error quit)
-                  (warn "Remote session uses mode %s but it fails to turn on: %s" mode c)))))
-            (t (warn "Remote session uses mode %s, but not available locally." mode)))
+                  (crdt--warn "Remote session uses mode %s but it fails to turn on: %s"
+                              mode c)))))
+            (t (crdt--warn "Remote session uses mode %s, but not available locally." mode)))
       (unless crdt-mode (crdt-mode))
       (when (and (not (crdt--server-p))
                  (gethash 'crdt-get-write-access (crdt--session-remote-fcap-table crdt--session)))
@@ -2094,10 +2099,10 @@ CRDT--PROCESS should be bound to The network process for the client connection."
         (message "Server side error %s." err)
         (when (eq (car err) 'version)
           (if (version< crdt-protocol-version (cadr err))
-              (warn "Server uses newer crdt.el protocol (%s>%s). Please update your crdt.el to connect."
-                    (cadr err) crdt-protocol-version)
-            (warn "Server uses older crdt.el protocol (%s<%s). Please ask to update server."
-                  (cadr err) crdt-protocol-version)))
+              (crdt--warn "Server uses newer crdt.el protocol (%s>%s). Please update your crdt.el to connect"
+                          (cadr err) crdt-protocol-version)
+            (crdt--warn "Server uses older crdt.el protocol (%s<%s). Please ask to update server"
+                        (cadr err) crdt-protocol-version)))
         (crdt-disconnect)))))
 
 (define-crdt-message-handler add (&rest buffer-names)
@@ -2113,8 +2118,8 @@ CRDT--PROCESS should be bound to The network process for the client connection."
             (gethash buffer-name (crdt--session-buffer-table crdt--session)))
           buffer-names)))
     (when (and notify-names (not (crdt--server-p)))
-      (warn "Server stopped sharing %s."
-            (mapconcat #'identity buffer-names ", "))))
+      (crdt--warn "Server stopped sharing %s"
+                  (mapconcat #'identity buffer-names ", "))))
   (dolist (buffer-name buffer-names)
     (let ((buffer (gethash buffer-name (crdt--session-buffer-table crdt--session))))
       (remhash buffer-name (crdt--session-buffer-table crdt--session))
@@ -2154,7 +2159,10 @@ CRDT--PROCESS should be bound to The network process for the client connection."
           (crdt--broadcast-maybe (crdt--format-message
                                   `(hello ,crdt-protocol-version
                                           ,(gnutls-hash-mac 'SHA1 password hash)))))
-      (quit (crdt-disconnect)))))
+      (quit
+       ;; demote the disconnect warning to a message
+       (let ((this-command 'crdt-disconnect))
+         (crdt-disconnect))))))
 
 (define-crdt-message-handler contact (user-id slot value)
   (when (and (crdt--server-p) (not (= user-id (crdt--client-id))))
@@ -2257,8 +2265,8 @@ Handle received STRING from PROCESS."
                                  (gnutls-hash-mac 'SHA1 (substring (process-get process 'password)) challenge))
                     (crdt--send-string process (crdt--format-message `(challenge ,challenge))))))))
         ((crdt-unrecognized-message invalid-read-syntax end-of-file)
-         (warn "Error when processing message from %s:%s, disconnecting: %s"
-               (process-contact process :host) (process-contact process :service) err)
+         (crdt--warn "Error when processing message from %s:%s, disconnecting: %s"
+                     (process-contact process :host) (process-contact process :service) err)
          (if (crdt--server-p)
              (delete-process process)
            (crdt--stop-session crdt--session)))))))
@@ -2613,8 +2621,10 @@ Each element should be one of
                               :filter
                               (lambda (proc string)
                                 (cond
-                                 ((string-match "An UDP connection has been established" string) (message "Connected to Tuntox network."))
-                                 ((string-match "Lost connection to server" string) (warn "Lost connection to Tuntox network!")))
+                                 ((string-match "An UDP connection has been established" string)
+                                  (message "Connected to Tuntox network."))
+                                 ((string-match "Lost connection to server" string)
+                                  (crdt--warn "Lost connection to Tuntox network!")))
                                 (when (buffer-live-p (process-buffer proc))
                                   (with-current-buffer (process-buffer proc)
                                     (let ((moving (= (point) (process-mark proc))))
@@ -2634,7 +2644,7 @@ Each element should be one of
     (when crdt-use-stunnel
       (condition-case c
           (process-put network-process 'stunnel-process (crdt-start-stunnel port secure-port))
-        (error (warn "Stunnel proxy not started: %s" c))))
+        (error (crdt--warn "Stunnel proxy not started: %s" c))))
     new-session))
 
 (defun crdt--stop-session (session)
@@ -2675,7 +2685,7 @@ Each element should be one of
         (when (and proxy-process (process-live-p proxy-process))
           (interrupt-process proxy-process))))
     (funcall (if (memq this-command '(crdt-disconnect crdt-stop-session crdt--stop-session))
-                 #'message #'warn)
+                 #'message #'crdt--warn)
              "CRDT Session %s disconnected" (crdt--session-urlstr session))))
 
 (defun crdt-stop-session (&optional session)
@@ -2771,7 +2781,8 @@ Join with DISPLAY-NAME."
              (cl-flet ((downgrade ()
                          (let ((old-url-string (url-recreate-url url)))
                            (setf (url-portspec url) 6530 (url-type url) "ein")
-                           (warn "Failed to connect to %s, falling back to %s" old-url-string (url-recreate-url url))
+                           (crdt--warn "Failed to connect to %s, falling back to %s"
+                                       old-url-string (url-recreate-url url))
                            (start-session :host (url-host url) :service (url-portspec url)))))
                (condition-case c
                    (let ((proc
@@ -2815,7 +2826,7 @@ Join with DISPLAY-NAME."
                      ((string-match "An UDP connection has been established" string)
                       (message "Connected to Tuntox network, finding host..."))
                      ((string-match "Lost connection to server" string)
-                      (warn "Lost connection to Tuntox network!")))
+                      (crdt--warn "Lost connection to Tuntox network!")))
                     (when (buffer-live-p (process-buffer proc))
                       (with-current-buffer (process-buffer proc)
                         (let ((moving (= (point) (process-mark proc))))

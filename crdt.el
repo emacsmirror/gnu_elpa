@@ -1038,27 +1038,25 @@ Directly return the user name under point if in the user menu."
            (or (tabulated-list-get-id) (user-error "No CRDT user selected")))
       (crdt--read-user session)))
 
-(defun crdt-goto-user (session user-id)
-  "Goto the cursor location of user with USER-ID in SESSION."
+(defun crdt-goto-user (session user-id &optional display-func)
+  "Goto the cursor location of user with USER-ID in SESSION.
+DISPLAY-FUNC should accept a single argument, the buffer to go to."
   (interactive (let ((session (crdt--read-session-maybe)))
-                 (list session (crdt--read-user-maybe session))))
-  (let ((crdt--session session)
-        (switch-window-function
-         (if (eq major-mode 'crdt-user-menu-mode) #'switch-to-buffer-other-window #'switch-to-buffer)))
-    (if (eq user-id (crdt--session-local-id crdt--session))
-        (funcall switch-window-function
-                 (gethash (crdt--session-focused-buffer-name crdt--session) (crdt--session-buffer-table crdt--session)))
-      (unless
-          (cl-block nil
-            (let* ((metadata (or (gethash user-id (crdt--session-contact-table crdt--session)) (cl-return)))
-                   (buffer-name (or (crdt--contact-metadata-focus metadata) (cl-return))))
-              (crdt--with-buffer-name-pull (buffer-name)
-                (funcall switch-window-function (current-buffer))
-                (let ((ov (car (gethash user-id crdt--pseudo-cursor-table))))
-                  (when (and ov (overlay-start ov))
-                    (goto-char (overlay-start ov))))
-                t)))
-        (message "Doesn't have position information for this user yet.")))))
+                 (list session (crdt--read-user-maybe session)
+                       (when (eq major-mode 'crdt-user-menu-mode)
+                         #'switch-to-buffer-other-window))))
+  (let* ((crdt--session session)
+         (metadata (gethash user-id (crdt--session-contact-table crdt--session)))
+         (buffer-name (and metadata (crdt--contact-metadata-focus metadata))))
+    (if buffer-name
+        (crdt--with-buffer-name-pull (buffer-name)
+          (save-current-buffer
+            (funcall (or display-func #'pop-to-buffer-same-window) (current-buffer)))
+          (let ((win (get-buffer-window (current-buffer) t))
+                (ov (car (gethash user-id crdt--pseudo-cursor-table))))
+            (when (and ov (overlay-start ov))
+              (set-window-point win (overlay-start ov)))))
+      (message "Doesn't have position information for this user yet."))))
 
 (defun crdt--session-ensure-user-menu-buffer (session)
   (unless (and (crdt--session-user-menu-buffer session)
@@ -1142,13 +1140,6 @@ Only server can perform this action."
     (define-key map (kbd "k") #'crdt-kill-user)
     (define-key map (kbd "d") #'crdt-kill-user)
     (define-key map (kbd "f") #'crdt-follow-user)
-    ;; only bound when following a user and region is not active
-    (define-key map (kbd "C-g")
-                `(menu-item "" crdt-stop-follow
-                            :filter ,(lambda (command)
-                                       (and crdt--session
-                                            (crdt--session-follow-user-id crdt--session)
-                                            command))))
     map))
 
 (define-derived-mode crdt-user-menu-mode tabulated-list-mode
@@ -1212,10 +1203,10 @@ user menu almost always indicate supposed changes in buffer menu."
         (unless (gethash user-id (crdt--session-contact-table crdt--session))
           (error "User has left"))
         (setf (crdt--session-follow-user-id crdt--session) user-id)
-        (message (substitute-command-keys "Following %s, \\[crdt-stop-follow] to stop")
+        (message (substitute-command-keys "Following %s, \\[crdt-follow-user] to toggle")
                  (crdt--contact-metadata-name
                   (gethash user-id (crdt--session-contact-table crdt--session))))
-        (crdt-goto-user crdt--session user-id))
+        (crdt-goto-user crdt--session user-id #'display-buffer))
       (crdt--refresh-users-maybe))))
 
 (defun crdt-stop-follow ()
@@ -1654,6 +1645,13 @@ update the CRDT-ID for any newly inserted text, and send message to other peers 
 
 ;;; CRDT point/mark synchronization
 
+(defun crdt--find-window (buffer point)
+  "Find a window displaying BUFFER, preferably at POINT.
+This is used as a heuristic to decide what window to use for
+following user."
+  (let ((wins (get-buffer-window-list buffer nil t)))
+    (or (cl-find point wins :key #'window-point) (car wins))))
+
 (defun crdt--remote-cursor (user-id point-position-hint point-crdt-id mark-position-hint mark-crdt-id)
   "Handle remote cursor/mark movement message at USER-ID.
 The cursor for that site is at POINT-CRDT-ID,
@@ -1669,7 +1667,8 @@ If MARK-CRDT-ID is NIL, deactivate the pseudo region overlay."
           (let* ((point (crdt--find-id point-crdt-id point-position-hint t))
                  (mark (if mark-crdt-id
                            (crdt--find-id mark-crdt-id mark-position-hint t)
-                         point)))
+                         point))
+                 (last-point (and ov-pair (overlay-start (car ov-pair)))))
             (unless ov-pair
               (let ((new-cursor (make-overlay 1 1))
                     (new-region (make-overlay 1 1)))
@@ -1681,8 +1680,10 @@ If MARK-CRDT-ID is NIL, deactivate the pseudo region overlay."
                                        crdt--pseudo-cursor-table))))
             (crdt--move-cursor (car ov-pair) point)
             (crdt--move-region (cdr ov-pair) point mark)
-            (when (eq user-id (crdt--session-follow-user-id crdt--session))
-              (goto-char point)))
+            (when (and (eq user-id (crdt--session-follow-user-id crdt--session))
+                       (not (eq point last-point)))
+              (let ((win (crdt--find-window (current-buffer) last-point)))
+                (if win (set-window-point win point) (goto-char point)))))
         (when ov-pair
           (remhash user-id crdt--pseudo-cursor-table)
           (delete-overlay (car ov-pair))
@@ -2181,20 +2182,27 @@ but I refuse to turn it on because it doesn't look like a mode." mode))
     (signal 'crdt-no-permission "User ID mismatch in CONTACT message"))
   (cl-symbol-macrolet ((metadata (gethash user-id (crdt--session-contact-table crdt--session))))
     (unless metadata (setf metadata (crdt--make-contact-metadata)))
+    (when (and (eq slot 'focus)
+               value
+               (eq user-id (crdt--session-follow-user-id crdt--session)))
+      (let ((last-buffer (gethash (crdt--contact-metadata-focus metadata)
+                                  (crdt--session-buffer-table crdt--session))))
+        (crdt--with-buffer-name-pull (value)
+          (let* ((buffer (current-buffer))
+                 (ov (car (gethash user-id crdt--pseudo-cursor-table)))
+                 (last-win (when (buffer-live-p last-buffer)
+                             (with-current-buffer last-buffer
+                               (let ((ov (car (gethash user-id crdt--pseudo-cursor-table))))
+                                 (crdt--find-window last-buffer (and ov (overlay-start ov)))))))
+                 (win (if last-win
+                          (with-selected-window last-win
+                            (display-buffer buffer '(display-buffer-same-window)))
+                        (display-buffer buffer))))
+            (when (and ov (overlay-start ov))
+              (set-window-point win (overlay-start ov)))))))
     (setf (cl-struct-slot-value 'crdt--contact-metadata slot metadata) value))
   (crdt--refresh-users-maybe)
-  (crdt--broadcast-maybe crdt--message-string (crdt--client-id))
-  (when (and (eq slot 'focus)
-             value
-             (eq user-id (crdt--session-follow-user-id crdt--session)))
-    (crdt--with-buffer-name-pull (value)
-      (let ((buffer (current-buffer)))
-        ;; don't take the user out of minibuffer
-        (with-selected-window (or (minibuffer-selected-window) (selected-window))
-          (switch-to-buffer buffer)))
-      (let ((ov (car (gethash user-id crdt--pseudo-cursor-table))))
-        (when (and ov (overlay-start ov))
-          (goto-char (overlay-start ov)))))))
+  (crdt--broadcast-maybe crdt--message-string (crdt--client-id)))
 
 (define-crdt-message-handler leave (user-id)
   (if (and (crdt--server-p) (eq (process-status crdt--process) 'open))
@@ -2415,9 +2423,7 @@ correpsonding to SETTINGS-LIST."
             (forms-next-field 1)
             (let ((debug-on-error nil))
               ;; avoid reaching start/end of history cause recursive edit to abort
-              (recursive-edit))
-            ;; make sure we're back to the settings buffer
-            (set-buffer buffer)
+              (save-current-buffer (recursive-edit)))
             (forms--update)
             (cl-mapcar (lambda (entry data)
                          (funcall (or (caddr entry) #'identity) data))

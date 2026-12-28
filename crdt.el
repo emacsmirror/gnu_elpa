@@ -673,7 +673,9 @@ Current buffer is assmuned to be the one with synchronization error.
 If we are the server, ERR is the error we shall report to client."
   (if (crdt--server-p)
       (progn
-        (let ((message (crdt--format-message `(error ,crdt--buffer-network-name ,(car err) ,(crdt--readable-encode (cdr err))))))
+        (let ((message (crdt--format-message
+                        `(error ,crdt--buffer-network-name
+                                ,(car err) ,(crdt--readable-encode (cdr err))))))
           (crdt--send-string crdt--process message)))
     ;; send at most 1 outstanding `get' request
     (unless crdt--waiting-for-sync
@@ -974,7 +976,7 @@ Directly return the buffer network name under point if in the buffer menu."
   (let ((crdt--session (or session crdt--session)))
     (with-current-buffer (current-buffer)
       (unless crdt--session
-        (error "Not a CRDT shared buffer"))
+        (user-error "Not a CRDT shared buffer"))
       (unless (and (crdt--session-buffer-menu-buffer crdt--session) (buffer-live-p (crdt--session-buffer-menu-buffer crdt--session)))
         (setf (crdt--session-buffer-menu-buffer crdt--session)
               (generate-new-buffer (format "*CRDT Buffers %s*" (crdt--session-urlstr crdt--session))))
@@ -1070,7 +1072,7 @@ If user menu buffer does not exist yet, create it.
 If PREV is non-nil, move backward, otherwise move forward.
 When moving into/out of ourselves, push/pop a global marker instead."
   (unless crdt--session
-    (error "Not a CRDT shared buffer"))
+    (user-error "Not a CRDT shared buffer"))
   (crdt--session-ensure-user-menu-buffer crdt--session)
   (let* ((mark (point-marker))
          (user-id
@@ -1124,11 +1126,11 @@ Only server can perform this action."
   (let ((crdt--session session))
     (if (crdt--server-p)
         (if (eq user-id (crdt--session-local-id crdt--session))
-            (error "Suicide is not allowed")
+            (user-error "Suicide is not allowed")
           (dolist (p (crdt--session-network-clients crdt--session))
             (when (eq (process-get p 'client-id) user-id)
               (delete-process p))))
-      (message "Only server can disconnect a user."))))
+      (user-error "Only server can disconnect a user"))))
 
 (defvar crdt-user-menu-mode-map
   (let ((map (make-sparse-keymap)))
@@ -1151,7 +1153,7 @@ Only server can perform this action."
   "Display a list of active users working on a SESSION."
   (interactive (list (crdt--read-session-maybe)))
   (unless session
-    (error "Not a CRDT shared buffer"))
+    (user-error "Not a CRDT shared buffer"))
   (crdt--session-ensure-user-menu-buffer session)
   (let ((display-buffer (crdt--session-user-menu-buffer session)))
     (crdt-refresh-users display-buffer)
@@ -1194,7 +1196,7 @@ user menu almost always indicate supposed changes in buffer menu."
                  (list session (crdt--read-user-maybe session))))
   (let ((crdt--session session))
     (if (eq user-id (crdt--session-local-id crdt--session))
-        (error "Narcissism is not allowed")
+        (user-error "Narcissism is not allowed")
       (if (eq user-id (crdt--session-follow-user-id crdt--session))
           (crdt-stop-follow)
         (unless (gethash user-id (crdt--session-contact-table crdt--session))
@@ -1207,7 +1209,7 @@ user menu almost always indicate supposed changes in buffer menu."
   "Stop following user if any."
   (interactive)
   (unless (and crdt--session (crdt--session-follow-user-id crdt--session))
-    (error "Not following any user"))
+    (user-error "Not following any user"))
   (message "Stop following %s."
            (crdt--contact-metadata-name
             (gethash (crdt--session-follow-user-id crdt--session)
@@ -2473,7 +2475,7 @@ Create a new one if such a CRDT session doesn't exist."
   (interactive
    (progn
      (when (and crdt-mode crdt--session)
-       (error "Current buffer is already shared in a CRDT session"))
+       (user-error "Current buffer is already shared in a CRDT session"))
      (list (let* ((session-names (mapcar #'crdt--session-urlstr crdt--session-list))
                   (session-name (and session-names
                                    (completing-read "Choose a session (create if not exist): " session-names))))
@@ -2500,11 +2502,11 @@ Create a new one if such a CRDT session doesn't exist."
   (interactive (let ((session (or crdt--session (crdt--read-session-maybe 'server))))
                  (list session (crdt--read-buffer-maybe session))))
   (unless session
-    (error "Not a CRDT shared buffer"))
+    (user-error "Not a CRDT shared buffer"))
   (with-temp-buffer
     (setq crdt--session session)
     (unless (crdt--server-p)
-      (error "Only server can stop sharing a buffer"))
+      (user-error "Only server can stop sharing a buffer"))
     (crdt-process-message-1 `(remove ,network-name))))
 
 (defun crdt-generate-certificate (save-path &optional certtool-executable log-file)
@@ -2672,8 +2674,9 @@ Each element should be one of
                                    (process-get process 'stunnel-process)))
         (when (and proxy-process (process-live-p proxy-process))
           (interrupt-process proxy-process))))
-    (unless (memq this-command '(crdt-disconnect crdt-stop-session crdt--stop-session))
-      (warn "CRDT Session %s disconnected." (crdt--session-urlstr session)))))
+    (funcall (if (memq this-command '(crdt-disconnect crdt-stop-session crdt--stop-session))
+                 #'message #'warn)
+             "CRDT Session %s disconnected" (crdt--session-urlstr session))))
 
 (defun crdt-stop-session (&optional session)
   "Stop sharing the SESSION.
@@ -2729,7 +2732,7 @@ Join with DISPLAY-NAME."
       ("\nDisplay Name: " ,crdt-default-name ,(crdt--settings-make-ensure-nonempty crdt-default-name)))))
   (unless (url-p url)
     (when (eq (length url) 0)
-      (error "Please input a valid URL"))
+      (user-error "Please input a valid URL"))
     (if (string-match-p "://" url)
         (setq url (url-generic-parse-url url))
       (setq url (url-generic-parse-url (concat "//" url)))
@@ -2809,8 +2812,10 @@ Join with DISPLAY-NAME."
                 (let (initialized)
                   (lambda (proc string)
                     (cond
-                     ((string-match "An UDP connection has been established" string) (message "Connected to Tuntox network, finding host..."))
-                     ((string-match "Lost connection to server" string) (warn "Lost connection to Tuntox network!")))
+                     ((string-match "An UDP connection has been established" string)
+                      (message "Connected to Tuntox network, finding host..."))
+                     ((string-match "Lost connection to server" string)
+                      (warn "Lost connection to Tuntox network!")))
                     (when (buffer-live-p (process-buffer proc))
                       (with-current-buffer (process-buffer proc)
                         (let ((moving (= (point) (process-mark proc))))
@@ -2826,7 +2831,7 @@ Join with DISPLAY-NAME."
                                              'tuntox-process proc))))
                           (if moving (goto-char (process-mark proc)))))))))
                nil))
-            (t (error "Unknown protocol \"%s\"" url-type)))
+            (t (user-error "Unknown protocol \"%s\"" url-type)))
       (push new-session crdt--session-list)
       (let ((crdt--session new-session))
         (crdt-list-buffers))
@@ -3169,7 +3174,7 @@ SPAWN-USER-ID is the site where the series of remote calls originally started."
 (defun crdt-M-x ()
   (interactive)
   (unless crdt--session
-    (error "Not a CRDT shared buffer"))
+    (user-error "Not a CRDT shared buffer"))
   (let* ((table (crdt--session-remote-fcap-table crdt--session))
          (command-symbol
           (intern-soft

@@ -7,7 +7,7 @@
 ;; Maintainer: Michael Albinus <michael.albinus@gmx.de>
 ;; Keywords: comm, processes
 ;; Package: tramp
-;; Version: 2.8.2.5
+;; Version: 2.8.2.6
 ;; Package-Requires: ((emacs "28.1"))
 ;; Package-Type: multi
 ;; URL: https://www.gnu.org/software/tramp/
@@ -5133,8 +5133,11 @@ It is not guaranteed, that all process attributes as described in
          (connection-local-criteria-for-default-directory))
         ;; (pop-to-buffer (current-buffer))
         (when (zerop
-               (apply
-                #'process-file "ps" nil t nil tramp-process-attributes-ps-args))
+	       (let ((process-environment
+		      (cons "COLUMNS=4096" process-environment)))
+		 (apply
+                  #'process-file
+		  "ps" nil t nil tramp-process-attributes-ps-args)))
           (let (result res)
             (goto-char (point-min))
             (while (not (eobp))

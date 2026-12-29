@@ -42,6 +42,7 @@
 (defconst crdt-version "0.3.11")
 (defconst crdt-protocol-version "0.3.0")
 
+;;;###autoload
 (defun crdt-version (&optional message)
   "Show the crdt.el version."
   (interactive (list t))

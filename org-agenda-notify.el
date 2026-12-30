@@ -3,9 +3,9 @@
 ;; Copyright (C) 2021-2026 Free Software Foundation, Inc.
 
 ;; Maintainer: Amy Pillow <amypillow@lavache.com>
-;; Author: Amy Pillow <amypillow@lavaceh.com>
+;; Author: Amy Pillow <amypillow@lavache.com>
 ;;         Stanislav Ochotnický <sochotnicky@gmail.com>
-;; Version: 1.1.3
+;; Version: 1.1.4
 ;; File: org-agenda-notify.el
 ;; Package-Requires: ((emacs "27.1"))
 ;; Keywords: tools

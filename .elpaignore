@@ -1,10 +1,11 @@
 assets
-test
+colorful-tests.el
 .project
 .elpaignore
 CONTRIBUITING.org
 COPYING
 README.org
+Eask
 
 .eask/
 dist/

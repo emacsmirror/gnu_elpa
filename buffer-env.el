@@ -239,33 +239,48 @@ When called interactively, ask for a FILE."
                       exec-path (nth 2 cached)
                       buffer-env-active file)))
        ((buffer-env--authorize file)
-        (let ((default-directory (file-name-directory file))
-              (message-log-max nil)
-              (errbuf (get-buffer-create " *buffer-env*"))
-              proc vars)
-          (with-current-buffer errbuf (erase-buffer))
+        (let* ((default-directory (file-name-directory file))
+               (message-log-max nil)
+               (cmd (buffer-env--get-command file))
+               (errbuf (get-buffer-create " *buffer-env*"))
+               proc vars)
+          (with-current-buffer errbuf
+            (erase-buffer)
+            (insert
+             "-*- default-directory: "
+             (prin1-to-string (abbreviate-file-name default-directory))
+	     " -*-\n\n"
+             (let ((process-environment (list (concat "0=" shell-file-name)
+                                              (concat "1=" file))))
+               (substitute-env-vars cmd))
+             ?\n))
           (with-temp-buffer
             (setq proc (make-process
                         :name "buffer-env"
-                        :command (list shell-file-name
-                                       shell-command-switch
-                                       (buffer-env--get-command file)
-                                       shell-file-name ;Argument $0
-                                       file)
+                        :command (list shell-file-name shell-command-switch
+                                       cmd shell-file-name file)
                         :sentinel #'ignore
                         :buffer (current-buffer)
                         :stderr errbuf))
-            ;; Give subprocess a chance to finish
-            ;; before setting up a progress reporter
+            ;; Give subprocess a chance to finish before setting up a
+            ;; progress reporter.
             (sit-for 0)
-            (if (not (process-live-p proc))
-                (accept-process-output proc)
+            (when (process-live-p proc)
               (let* ((msg (format-message "[buffer-env] Running `%s'..." file))
-                     (reporter (make-progress-reporter msg)))
-                (while (or (accept-process-output proc 1)
-                           (process-live-p proc))
-                  (progress-reporter-update reporter))
-                (progress-reporter-done reporter)))
+                     (reporter (make-progress-reporter msg))
+                     (wconf (current-window-configuration)))
+                (run-with-timer 1 nil
+                                (lambda ()
+                                  (when (process-live-p proc)
+                                    (display-buffer errbuf))))
+                (unwind-protect
+                    (while (or (accept-process-output proc 0.1)
+                               (process-live-p proc))
+                      (progress-reporter-update reporter)
+                      (redisplay))
+                  (set-window-configuration wconf)
+                  (progress-reporter-done reporter))))
+            (while (accept-process-output proc))
             (let ((varpatt (if (progn (goto-char (point-min))
                                       (search-forward "\0" nil t))
                                (rx (+ (not 0))) (rx (+ nonl)))))
